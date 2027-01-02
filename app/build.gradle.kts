@@ -233,6 +233,8 @@ android {
             excludes += "META-INF/NOTICE.md"
             excludes += "META-INF/CONTRIBUTORS.md"
             excludes += "META-INF/LICENSE.md"
+            // Dicionário de japonês (13 MB): baixado na primeira letra que precisar dele (JapaneseDictionary).
+            excludes += "com/atilika/kuromoji/ipadic/*.bin"
         }
     }
 

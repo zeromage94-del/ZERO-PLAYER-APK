@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -104,7 +105,7 @@ internal fun PlayerOrigin(
             .heightIn(min = 48.dp)
             .then(
                 if (enabled && originRoute != null) {
-                    Modifier.clickable(interactionSource = null, indication = null) { onOpenOrigin(originRoute) }
+                    Modifier.clickable(role = Role.Button, interactionSource = null, indication = null) { onOpenOrigin(originRoute) }
                 } else {
                     Modifier
                 },

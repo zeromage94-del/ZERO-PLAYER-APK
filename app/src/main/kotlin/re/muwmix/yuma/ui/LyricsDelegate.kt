@@ -1,5 +1,6 @@
 package re.muwmix.yuma.ui
 
+import kotlinx.coroutines.flow.first
 import timber.log.Timber
 import re.muwmix.yuma.ai.AiServiceException
 import androidx.compose.runtime.Immutable
@@ -720,26 +721,45 @@ class LyricsDelegate(
         }
 
         romanizationJob = coroutineScope.launch(defaultDispatcher) {
-            for (entry in entries) {
-                ensureActive()
-                if (lyricsFetchGeneration.get() != generation) return@launch
-
-                val provided = Romanizer.providedRomanizedTextForEntry(entry, prefs)
-                if (provided != null) {
-                    entry.romanizedTextFlow.value = provided
-                    continue
-                }
-
-                if (!Romanizer.shouldRomanizeLyricsLine(entry.text, prefs)) {
-                    entry.romanizedTextFlow.value = null
-                    continue
-                }
-
-                val romanized = Romanizer.romanizeLyricsLine(entry.text, prefs)
-                if (lyricsFetchGeneration.get() == generation) {
-                    entry.romanizedTextFlow.value = romanized
-                }
+            val dictionary = Romanizer.japaneseDictionary
+            val downloads = dictionary?.downloads?.value
+            val complete = romanize(entries, prefs, generation)
+            // O dicionário de japonês é baixado na primeira letra que precisa dele; quando chega, a letra é refeita.
+            if (!complete && dictionary != null) {
+                dictionary.downloads.first { it != downloads }
+                romanize(entries, prefs, generation)
             }
         }
+    }
+
+    /** Devolve false se alguma linha ficou sem romanização. */
+    private suspend fun romanize(
+        entries: List<LyricsEntry>,
+        prefs: LyricsRomanizationPreferences,
+        generation: Long,
+    ): Boolean {
+        var complete = true
+        for (entry in entries) {
+            currentCoroutineContext().ensureActive()
+            if (lyricsFetchGeneration.get() != generation) return true
+
+            val provided = Romanizer.providedRomanizedTextForEntry(entry, prefs)
+            if (provided != null) {
+                entry.romanizedTextFlow.value = provided
+                continue
+            }
+
+            if (!Romanizer.shouldRomanizeLyricsLine(entry.text, prefs)) {
+                entry.romanizedTextFlow.value = null
+                continue
+            }
+
+            val romanized = Romanizer.romanizeLyricsLine(entry.text, prefs)
+            if (romanized == null) complete = false
+            if (lyricsFetchGeneration.get() == generation) {
+                entry.romanizedTextFlow.value = romanized
+            }
+        }
+        return complete
     }
 }

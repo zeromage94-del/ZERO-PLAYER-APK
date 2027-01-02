@@ -11,7 +11,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
 
 /**
  * Applies a snappy spring-based scale down (compression) on press.
@@ -46,6 +47,7 @@ fun Modifier.bounceClick(
         .combinedClickable(
             interactionSource = interactionSource,
             indication = null,
+            role = Role.Button,
             onClick = onClick,
             onLongClick = onLongClick
         )

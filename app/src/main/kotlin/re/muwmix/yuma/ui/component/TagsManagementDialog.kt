@@ -61,6 +61,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -370,7 +371,7 @@ private fun AddEditTagDialog(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .clickable(onClick = onColorClick),
+                                .clickable(role = Role.Button, onClick = onColorClick),
                         shape = MaterialTheme.shapes.extraLarge,
                         color = MaterialTheme.colorScheme.surfaceContainer,
                     ) {
@@ -633,7 +634,7 @@ private fun PlaylistTagColorSwatch(
                 .size(size)
                 .then(
                     if (onClick != null) {
-                        Modifier.clickable(onClick = onClick)
+                        Modifier.clickable(role = Role.Button, onClick = onClick)
                     } else {
                         Modifier
                     },

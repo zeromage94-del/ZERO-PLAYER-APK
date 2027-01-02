@@ -35,7 +35,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -54,6 +53,7 @@ import re.muwmix.yuma.ui.component.YumaChip
 import re.muwmix.yuma.ui.theme.ZeroRadius
 import re.muwmix.yuma.ui.theme.yumaClickable
 import re.muwmix.yuma.ui.utils.formatFileSize
+import re.muwmix.yuma.ui.utils.songCountText
 import re.muwmix.yuma.utils.joinByBullet
 import re.muwmix.yuma.utils.rememberPreference
 import re.muwmix.yuma.viewmodels.DownloadFormatFilter
@@ -89,7 +89,7 @@ internal fun DownloadUsageCard(
         Text(
             text =
                 joinByBullet(
-                    pluralStringResource(R.plurals.n_song, summary.songCount, summary.songCount),
+                    songCountText(summary.songCount),
                     if (freeBytes > 0L) stringResource(R.string.downloads_free_space, formatFileSize(freeBytes)) else null,
                 ),
             style = MaterialTheme.typography.bodyMedium,

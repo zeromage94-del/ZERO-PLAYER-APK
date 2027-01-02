@@ -293,7 +293,7 @@ internal fun CollectionDescription(
         maxLines = if (isExpanded) Int.MAX_VALUE else collapsedLines,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier
-            .clickable { isExpanded = !isExpanded }
+            .clickable(role = Role.Button) { isExpanded = !isExpanded }
             .padding(vertical = 8.dp),
     )
 }

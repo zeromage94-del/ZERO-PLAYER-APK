@@ -26,6 +26,7 @@ import re.muwmix.yuma.ui.theme.yumaGlassCard
 import re.muwmix.yuma.ui.theme.yumaSegmentPosition
 import re.muwmix.yuma.ui.theme.zeroShape
 import re.muwmix.yuma.ui.theme.zeroGroupShape
+import re.muwmix.yuma.ui.utils.switchRowSemantics
 
 @Composable
 fun SettingsSwitchRow(
@@ -53,6 +54,7 @@ fun SettingsSwitchRow(
     Box(
         modifier = modifier
             .fillMaxWidth()
+            .switchRowSemantics(checked)
             .yumaCombinedClickable(onClick = { onCheckedChange(!checked) })
             .yumaGlassCard(
                 shape = shape,

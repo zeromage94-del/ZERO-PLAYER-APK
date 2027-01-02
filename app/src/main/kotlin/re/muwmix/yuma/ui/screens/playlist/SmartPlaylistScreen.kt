@@ -8,7 +8,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -37,6 +36,7 @@ import re.muwmix.yuma.ui.screens.collection.ZeroCollectionTopBar
 import re.muwmix.yuma.ui.screens.collection.collectionDuration
 import re.muwmix.yuma.ui.screens.collection.mosaicCovers
 import re.muwmix.yuma.ui.utils.backToMain
+import re.muwmix.yuma.ui.utils.songCountText
 import re.muwmix.yuma.utils.joinByBullet
 
 /** The download catalog answers whether a downloaded song's file is still on the device. */
@@ -115,7 +115,7 @@ fun SmartPlaylistScreen(
                 title = presetTitle,
                 metadata =
                     joinByBullet(
-                        pluralStringResource(R.plurals.n_song, songs.size, songs.size),
+                        songCountText(songs.size),
                         collectionDuration(songs.sumOf { it.song.duration.coerceAtLeast(0) }),
                     ),
                 covers = remember(songs) { mosaicCovers(songs.map { it.song.thumbnailUrl }) },

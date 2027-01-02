@@ -16,15 +16,19 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -131,6 +135,7 @@ fun SettingsScreen(
     val shouldShowPermissionHint = !isStorageGranted || !isNotificationGranted
     var isUpdateDismissed by remember { mutableStateOf(false) }
     val settingsGroups = buildSettingsGroups(navController, isAndroid12OrLater, hasUpdate, context)
+    var query by rememberSaveable { mutableStateOf("") }
 
     YumaSettingsScaffold(
         title = { Text(stringResource(R.string.settings)) },
@@ -138,6 +143,19 @@ fun SettingsScreen(
         onBackLongClick = navController::backToMain,
         scrollable = true,
     ) {
+        SettingsSearchField(
+            query = query,
+            onQueryChange = { query = it },
+            modifier =
+                Modifier
+                    .padding(horizontal = SettingsDimensions.SegmentedGroupHorizontalPadding)
+                    .padding(bottom = SettingsDimensions.SectionSpacing),
+        )
+        if (query.isNotBlank()) {
+            SettingsSearchResults(query = query, groups = settingsGroups, navController = navController)
+            return@YumaSettingsScaffold
+        }
+
         if (hasUpdate && !isUpdateDismissed) {
             SettingsUpdateBanner(
                 latestVersion = latestVersionName,
@@ -201,25 +219,71 @@ fun SettingsScreen(
                     ),
             )
 
-            group.items.forEachIndexed { index, settingsItem ->
-                SettingsSegmentedItem(
-                    item = settingsItem,
-                    index = index,
-                    count = group.items.size,
-                    modifier =
-                        Modifier
-                            .padding(horizontal = SettingsDimensions.SegmentedGroupHorizontalPadding)
-                            .padding(
-                                bottom =
-                                    if (index < group.items.lastIndex) {
-                                        SettingsDimensions.SegmentedItemGap
-                                    } else {
-                                        0.dp
-                                    },
-                            ),
-                )
+            SettingsItemRows(group.items)
+        }
+    }
+}
+
+/** Telas e opções que batem com a busca; tocar abre a tela onde a opção está. */
+@Composable
+private fun SettingsSearchResults(
+    query: String,
+    groups: List<SettingsGroup>,
+    navController: NavController,
+) {
+    val resources = LocalResources.current
+    val entries =
+        remember(resources) {
+            SettingsSearchIndex.flatMap { screen ->
+                screen.optionRes.map { option ->
+                    SettingsSearchEntry(
+                        title = resources.getString(option),
+                        screen = resources.getString(screen.titleRes),
+                        route = screen.route,
+                        iconRes = screen.iconRes,
+                    )
+                }
             }
         }
+    val screens =
+        groups.flatMap { it.items }.filter { item ->
+            listOf(SettingsSearchEntry(item.title, item.subtitle.orEmpty(), item.key, 0)).matching(query).isNotEmpty()
+        }
+    val options =
+        remember(entries, query) { entries.matching(query) }.map { entry ->
+            SettingsItem(
+                key = "${entry.route}/${entry.title}",
+                icon = painterResource(entry.iconRes),
+                title = entry.title,
+                subtitle = entry.screen,
+                onClick = { navController.navigate(entry.route) },
+            )
+        }
+    val results = screens + options
+    if (results.isEmpty()) {
+        Text(
+            text = stringResource(R.string.no_results_found),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = SettingsDimensions.SectionHeaderHorizontalPadding),
+        )
+    } else {
+        SettingsItemRows(results)
+    }
+}
+
+@Composable
+private fun SettingsItemRows(items: List<SettingsItem>) {
+    items.forEachIndexed { index, settingsItem ->
+        SettingsSegmentedItem(
+            item = settingsItem,
+            index = index,
+            count = items.size,
+            modifier =
+                Modifier
+                    .padding(horizontal = SettingsDimensions.SegmentedGroupHorizontalPadding)
+                    .padding(bottom = if (index < items.lastIndex) SettingsDimensions.SegmentedItemGap else 0.dp),
+        )
     }
 }
 

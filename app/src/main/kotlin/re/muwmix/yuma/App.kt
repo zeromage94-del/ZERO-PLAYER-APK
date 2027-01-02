@@ -18,6 +18,7 @@ import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import dagger.hilt.android.HiltAndroidApp
+import java.util.concurrent.TimeUnit
 import re.muwmix.yuma.app.init.createAppImageLoader
 import re.muwmix.yuma.app.init.initializeDeferredAsync
 import re.muwmix.yuma.cipher.CipherBootstrap
@@ -41,6 +42,9 @@ import kotlinx.coroutines.withContext
 import re.muwmix.yuma.constants.*
 import re.muwmix.yuma.innertube.YouTube
 import re.muwmix.yuma.innertube.models.YouTubeLocale
+import re.muwmix.yuma.innertube.network.SharedHttpClient
+import re.muwmix.yuma.lyrics.language.JapaneseDictionary
+import re.muwmix.yuma.lyrics.language.Romanizer
 import re.muwmix.yuma.spotify.Spotify
 import re.muwmix.yuma.spotify.SpotifyGraphqlClient
 import re.muwmix.yuma.spotify.SpotifyHashDiscovery
@@ -123,6 +127,10 @@ class App :
             re.muwmix.yuma.utils.ShaderCacheGuard.clearIfFull(this@App)
         }
         BotGuardTokenGenerator.initialize(this)
+        Romanizer.japaneseDictionary =
+            JapaneseDictionary.create(this) {
+                SharedHttpClient.newBuilder().callTimeout(5, TimeUnit.MINUTES).build()
+            }
         PreferenceStore.start(this)
         // Pré-aquece banco, FFmpeg, DSP e SharedPreferences em paralelo fora da Main Thread
         // (sem enfileirar o banco atrás do carregamento de bibliotecas nativas).

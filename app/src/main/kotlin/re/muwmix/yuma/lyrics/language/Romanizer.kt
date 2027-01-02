@@ -10,7 +10,6 @@ import re.muwmix.yuma.lyrics.model.LyricsEntry
 
 import android.icu.text.Transliterator
 import android.os.Build
-import com.atilika.kuromoji.ipadic.Tokenizer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.lang.Character.UnicodeScript
@@ -365,10 +364,8 @@ object Romanizer {
                 ),
         )
 
-    // Lazy initialized Tokenizer
-    private val kuromojiTokenizer: Tokenizer by lazy {
-        Tokenizer()
-    }
+    /** Posto pelo App ao iniciar; sem ele (testes) o japonês fica sem romanização. */
+    @Volatile internal var japaneseDictionary: JapaneseDictionary? = null
 
     // LRU (accessOrder) sempre acessado sob synchronized; sem android.util para rodar em teste JVM.
     private val romanizationCache =
@@ -422,11 +419,12 @@ object Romanizer {
      * Runs on Dispatchers.Default for CPU-intensive work.
      * Expected impact: Faster tokenization due to reused Tokenizer instance and faster
      * per-token romanization.
+     *
+     * Devolve null enquanto o dicionário não está no aparelho.
      */
-    suspend fun romanizeJapanese(text: String): String =
+    suspend fun romanizeJapanese(text: String): String? =
         withContext(Dispatchers.Default) {
-            // Use the lazily initialized tokenizer
-            val tokens = kuromojiTokenizer.tokenize(text)
+            val tokens = japaneseDictionary?.tokenizerOrNull()?.tokenize(text) ?: return@withContext null
 
             val romanizedTokens =
                 tokens.mapIndexed { index, token ->

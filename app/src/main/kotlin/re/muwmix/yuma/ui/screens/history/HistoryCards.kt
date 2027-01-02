@@ -22,7 +22,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -33,6 +32,7 @@ import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.theme.LocalYumaColors
 import re.muwmix.yuma.ui.theme.yumaGlassCard
 import re.muwmix.yuma.ui.theme.zeroShape
+import re.muwmix.yuma.ui.utils.songCountText
 
 @Composable
 internal fun HistoryOverviewCard(
@@ -78,7 +78,7 @@ internal fun HistoryOverviewCard(
                     )
                 }
                 Text(
-                    text = pluralStringResource(R.plurals.n_song, visibleSongCount, visibleSongCount),
+                    text = songCountText(visibleSongCount),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

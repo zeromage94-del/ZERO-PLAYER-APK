@@ -28,6 +28,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
@@ -264,6 +265,7 @@ fun ChartsScreen(
                                                             coverUrl = item.thumbnail,
                                                         )
                                                         .combinedClickable(
+                                                        role = Role.Button,
                                                         onClick = {
                                                             when (item) {
                                                                 is PlaylistItem -> navController.navigate("online_playlist/${item.id}")

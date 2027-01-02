@@ -15,7 +15,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -43,6 +42,7 @@ import re.muwmix.yuma.ui.menu.ArtistMenu
 import re.muwmix.yuma.ui.menu.SongMenu
 import re.muwmix.yuma.ui.menu.SpotifyPlaylistMenu
 import re.muwmix.yuma.ui.navigation.SPOTIFY_LIKED_TRANSFORM_KEY
+import re.muwmix.yuma.ui.utils.songCountText
 import re.muwmix.yuma.utils.joinByBullet
 import re.muwmix.yuma.utils.rememberPreference
 
@@ -213,7 +213,7 @@ private fun LibraryEntry.look(): EntryLook =
             // A playlist que só existe no YouTube não tem músicas no banco: vale o número da conta.
             val count = playlist.songCount.takeIf { it > 0 } ?: playlist.playlist.remoteSongCount ?: 0
             EntryLook(
-                subtitle = joinByBullet(source, pluralStringResource(R.plurals.n_song, count, count)),
+                subtitle = joinByBullet(source, songCountText(count)),
                 imageUrl = playlist.thumbnails.firstOrNull(),
                 iconRes = R.drawable.queue_music,
                 transformKey = "playlist-${if (playlist.isOnlineOnly()) playlist.playlist.browseId else playlist.id}",
@@ -227,7 +227,7 @@ private fun LibraryEntry.look(): EntryLook =
                 subtitle =
                     joinByBullet(
                         stringResource(R.string.library_entry_spotify_playlist),
-                        if (count > 0) pluralStringResource(R.plurals.n_song, count, count) else null,
+                        if (count > 0) songCountText(count) else null,
                     ),
                 imageUrl = SpotifyMapper.getPlaylistThumbnail(playlist),
                 iconRes = R.drawable.queue_music,
@@ -268,7 +268,7 @@ internal fun SpotifyLikedItem(
         subtitle =
             joinByBullet(
                 stringResource(R.string.spotify_integration),
-                if (total > 0) pluralStringResource(R.plurals.n_song, total, total) else null,
+                if (total > 0) songCountText(total) else null,
             ),
         margin = layout.margin,
         onClick = onOpen,

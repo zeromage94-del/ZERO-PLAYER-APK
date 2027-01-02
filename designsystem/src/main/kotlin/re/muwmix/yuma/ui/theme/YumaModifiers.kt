@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import re.muwmix.yuma.ui.haptics.LocalYumaHaptics
@@ -189,6 +190,7 @@ fun Modifier.yumaClickable(
     pressedScale: Float = SettingsAnimations.PressScale,
     onLongClick: (() -> Unit)? = null,
     immediatePress: Boolean = true,
+    role: Role? = Role.Button,
     onClick: () -> Unit
 ): Modifier {
     val interactionSource = remember { MutableInteractionSource() }
@@ -207,6 +209,7 @@ fun Modifier.yumaClickable(
                 interactionSource = interactionSource,
                 indication = null,
                 enabled = enabled,
+                role = role,
                 hapticFeedbackEnabled = false,
                 onClick = hapticOnClick,
                 onLongClick = onLongClick,
@@ -216,6 +219,7 @@ fun Modifier.yumaClickable(
                 interactionSource = interactionSource,
                 indication = null,
                 enabled = enabled,
+                role = role,
                 onClick = hapticOnClick
             )
         }
@@ -273,6 +277,7 @@ fun Modifier.yumaClickable(
             interactionSource = interactionSource,
             indication = null,
             enabled = true,
+            role = role,
             hapticFeedbackEnabled = false,
             onClick = hapticOnClick,
             onLongClick = onLongClick,
@@ -282,6 +287,7 @@ fun Modifier.yumaClickable(
             interactionSource = interactionSource,
             indication = null,
             enabled = true,
+            role = role,
             onClick = hapticOnClick
         )
     }
@@ -294,6 +300,7 @@ fun Modifier.yumaCombinedClickable(
     pressedScale: Float = SettingsAnimations.PressScale,
     onLongClick: (() -> Unit)? = null,
     onDoubleClick: (() -> Unit)? = null,
+    role: Role? = Role.Button,
     onClick: () -> Unit
 ): Modifier {
     val interactionSource = remember { MutableInteractionSource() }
@@ -321,6 +328,7 @@ fun Modifier.yumaCombinedClickable(
             interactionSource = interactionSource,
             indication = null,
             enabled = enabled,
+            role = role,
             onLongClick = if (onLongClick != null) hapticOnLongClick else null,
             onDoubleClick = onDoubleClick,
             onClick = hapticOnClick
@@ -348,6 +356,7 @@ fun Modifier.yumaCombinedClickable(
             interactionSource = interactionSource,
             indication = null,
             enabled = enabled,
+            role = role,
             onLongClick = if (onLongClick != null) hapticOnLongClick else null,
             onDoubleClick = onDoubleClick,
             onClick = hapticOnClick

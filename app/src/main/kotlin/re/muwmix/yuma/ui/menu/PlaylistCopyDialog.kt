@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -145,7 +146,7 @@ fun PlaylistCopyDialog(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .clickable {
+                                .clickable(role = Role.Button) {
                                     manager.start(PlaylistCopyRequest(source, PlaylistCopyDestination.Existing(target.id)))
                                 },
                     )
@@ -250,7 +251,7 @@ private fun NewPlaylistRow(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onClick),
+                .clickable(role = Role.Button, onClick = onClick),
     )
 }
 

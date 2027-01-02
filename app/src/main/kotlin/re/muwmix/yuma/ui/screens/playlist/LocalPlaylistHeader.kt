@@ -8,7 +8,6 @@ package re.muwmix.yuma.ui.screens.playlist
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.coerceAtLeast
 import kotlinx.coroutines.CoroutineScope
@@ -26,6 +25,7 @@ import re.muwmix.yuma.ui.screens.collection.ZeroCollectionHeader
 import re.muwmix.yuma.ui.screens.collection.collectionDuration
 import re.muwmix.yuma.ui.screens.collection.rememberCollectionDownload
 import re.muwmix.yuma.ui.screens.collection.toCollectionTrack
+import re.muwmix.yuma.ui.utils.songCountText
 import re.muwmix.yuma.utils.joinByBullet
 
 @Composable
@@ -52,7 +52,7 @@ internal fun LocalPlaylistHeader(
             metadata =
                 joinByBullet(
                     stringResource(R.string.library_entry_playlist),
-                    pluralStringResource(R.plurals.n_song, songCount, songCount),
+                    songCountText(songCount),
                     collectionDuration(songs.sumOf { it.song.song.duration.coerceAtLeast(0) }),
                 ),
             covers = playlist.thumbnails,

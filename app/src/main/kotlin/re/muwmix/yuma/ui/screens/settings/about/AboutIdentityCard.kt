@@ -16,6 +16,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -190,9 +191,14 @@ internal fun AboutIdentityCard(
             Text(
                 text = stringResource(R.string.about_license_notice),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 8.dp),
+                // Fundo próprio: as luzes coloridas passam por trás do texto e apagavam o crédito.
+                modifier = Modifier
+                    .padding(top = 8.dp)
+                    .clip(MaterialTheme.shapes.medium)
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.72f))
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
             )
         }
     }

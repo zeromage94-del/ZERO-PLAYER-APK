@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
@@ -116,7 +117,7 @@ internal fun SongMenuErrorDialog(
                         modifier = Modifier.size(ListThumbnailSize),
                     )
                 },
-                modifier = Modifier.clickable(onClick = onDismiss),
+                modifier = Modifier.clickable(role = Role.Button, onClick = onDismiss),
             )
         }
 
@@ -166,7 +167,7 @@ internal fun SongMenuSelectArtistDialog(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .clickable {
+                        .clickable(role = Role.Button) {
                             splitArtist.originalArtist?.let { artist ->
                                 openArtistPage(scope, context, database, navController, songId, artist) {
                                     onDismiss()

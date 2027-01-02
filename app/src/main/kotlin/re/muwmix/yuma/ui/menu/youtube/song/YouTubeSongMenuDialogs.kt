@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -109,7 +110,7 @@ internal fun YouTubeSongArtistSelectDialog(
                 modifier =
                     Modifier
                         .height(ListItemHeight)
-                        .clickable {
+                        .clickable(role = Role.Button) {
                             splitArtist.originalArtist?.let { artist ->
                                 onSelectArtist(artist.id)
                             }

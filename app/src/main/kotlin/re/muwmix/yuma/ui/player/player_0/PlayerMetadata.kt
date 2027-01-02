@@ -26,6 +26,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -91,6 +92,7 @@ fun PlayerMetadata(
                     .then(
                         if (enabled) {
                             Modifier.clickable(
+                                role = Role.Button,
                                 interactionSource = trackInteraction,
                                 indication = null
                             ) {
@@ -141,6 +143,7 @@ fun PlayerMetadata(
                     .then(
                         if (enabled) {
                             Modifier.clickable(
+                                role = Role.Button,
                                 interactionSource = artistInteraction,
                                 indication = null
                             ) {
@@ -208,6 +211,7 @@ fun PlayerMetadata(
                     .then(
                         if (resolvedLikeEnabled) {
                             Modifier.clickable(
+                                role = Role.Button,
                                 interactionSource = interactionSource,
                                 indication = null
                             ) {
@@ -256,6 +260,7 @@ fun PlayerMetadata(
                         .then(
                             if (enabled) {
                                 Modifier.clickable(
+                                    role = Role.Button,
                                     interactionSource = moreInteractionSource,
                                     indication = null
                                 ) {

@@ -65,7 +65,10 @@ internal fun detectBackupCategories(
 internal fun belongsToBackup(
     name: String,
     categories: Set<BackupCategory>,
-): Boolean = (if (isAccountPreference(name)) BackupCategory.ACCOUNT else BackupCategory.SETTINGS) in categories
+): Boolean =
+    // A pasta do backup automático só existe neste aparelho, e o acesso a ela não vai junto com o arquivo.
+    name !in AutoBackup.PREFERENCE_NAMES &&
+        (if (isAccountPreference(name)) BackupCategory.ACCOUNT else BackupCategory.SETTINGS) in categories
 
 /** Lê o `settings.xml` do backup sem gravar nada. */
 internal fun parseSettingsXml(content: String): Map<Preferences.Key<*>, Any> {

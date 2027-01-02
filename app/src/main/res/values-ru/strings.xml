@@ -540,7 +540,6 @@
     <string name="interface_and_visuals">Интерфейс и оформление</string>
     <string name="updates_channel_warning_intro">Zero Player предлагает два канала загрузки сборок:</string>
     <string name="export">Экспорт</string>
-    <string name="more_visual_effects_coming_soon">Скоро будет больше визуальных эффектов...</string>
     <string name="updates_daily_channel_confirmation">Переключитесь на канал Daily, чтобы получать обновления из репозитория daily-nightly.\n\nЕжедневные сборки публикуются автоматически каждый день из последней ветки разработки.\nОбратите внимание: загрузка напрямую с GitHub обходит дополнительную проверку магазина, из которого вы, возможно, изначально устанавливали приложение.</string>
     <string name="widget_listening_time_empty">Времени прослушивания пока нет</string>
     <string name="onboarding_permission_playback_service_title">Фоновое воспроизведение</string>

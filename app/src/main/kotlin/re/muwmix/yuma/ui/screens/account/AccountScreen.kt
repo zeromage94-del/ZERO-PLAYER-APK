@@ -38,6 +38,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -174,6 +175,7 @@ fun AccountScreen(
                                         coverUrl = item.thumbnail,
                                     )
                                     .combinedClickable(
+                                    role = Role.Button,
                                     onClick = {
                                         navController.navigate("online_playlist/${item.id}")
                                     },
@@ -206,6 +208,7 @@ fun AccountScreen(
                                         coverUrl = item.thumbnail,
                                     )
                                     .combinedClickable(
+                                    role = Role.Button,
                                     onClick = {
                                         navController.navigate("album/${item.id}")
                                     },
@@ -238,6 +241,7 @@ fun AccountScreen(
                                         coverUrl = item.thumbnail,
                                     )
                                     .combinedClickable(
+                                    role = Role.Button,
                                     onClick = {
                                         navController.navigate("artist/${item.id}")
                                     },

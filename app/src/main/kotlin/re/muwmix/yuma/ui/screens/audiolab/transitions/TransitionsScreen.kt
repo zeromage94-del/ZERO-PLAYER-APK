@@ -97,6 +97,9 @@ import re.muwmix.yuma.ui.theme.LocalYumaColors
 import re.muwmix.yuma.ui.theme.yumaClickable
 import re.muwmix.yuma.ui.theme.yumaGlassCard
 import re.muwmix.yuma.ui.theme.zeroPillShape
+import re.muwmix.yuma.ui.utils.hiddenFromTalkBack
+import re.muwmix.yuma.ui.utils.optionRowSemantics
+import re.muwmix.yuma.ui.utils.switchRowSemantics
 import re.muwmix.yuma.utils.rememberEnumPreference
 import re.muwmix.yuma.utils.rememberPreference
 import re.muwmix.yuma.ui.theme.zeroShape
@@ -259,6 +262,7 @@ private fun TransitionMasterToggle(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = SettingsDimensions.SegmentedItemMinHeight)
+            .switchRowSemantics(enabled)
             .yumaClickable { onToggle(!enabled) }
             .yumaGlassCard(shape = cardShape)
             .clip(cardShape)
@@ -346,6 +350,7 @@ private fun FadeOptions(
                             MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.45f)
                         },
                     )
+                    .optionRowSemantics(isSelected)
                     .yumaClickable { onDurationChange(preset.toFloat()) }
                     .padding(vertical = 8.dp),
             ) {
@@ -699,6 +704,7 @@ private fun StyleGridTile(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
+            .optionRowSemantics(selected)
             .yumaClickable(onClick = onClick)
             .yumaGlassCard(
                 shape = tileShape,
@@ -803,6 +809,7 @@ private fun SegmentedOptionRow(
                             .weight(1f)
                             .height(itemHeight)
                             .clip(pillShape)
+                            .optionRowSemantics(selected)
                             .yumaClickable { onSelect(index) }
                             .padding(horizontal = 6.dp),
                     ) {
@@ -833,6 +840,7 @@ private fun InlineSwitchRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(zeroShape(12.dp))
+            .switchRowSemantics(checked)
             .yumaClickable { onCheckedChange(!checked) }
             .padding(vertical = 6.dp),
     ) {
@@ -860,6 +868,7 @@ private fun YumaSwitch(
     onCheckedChange: (Boolean) -> Unit,
 ) {
     Switch(
+        modifier = Modifier.hiddenFromTalkBack(),
         checked = checked,
         onCheckedChange = onCheckedChange,
         thumbContent = {

@@ -104,6 +104,9 @@ import re.muwmix.yuma.ui.theme.yumaClickable
 import re.muwmix.yuma.ui.theme.yumaGlassCard
 import re.muwmix.yuma.ui.theme.yumaSegmentPosition
 import re.muwmix.yuma.ui.theme.zeroPalette
+import re.muwmix.yuma.ui.utils.hiddenFromTalkBack
+import re.muwmix.yuma.ui.utils.optionRowSemantics
+import re.muwmix.yuma.ui.utils.switchRowSemantics
 import re.muwmix.yuma.utils.rememberEnumPreference
 import re.muwmix.yuma.utils.rememberPreference
 import java.util.Locale
@@ -639,6 +642,7 @@ private fun YumaToggleRow(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = SettingsDimensions.SegmentedItemMinHeight)
+            .switchRowSemantics(checked)
             .yumaClickable { onCheckedChange(!checked) }
             .yumaGlassCard(
                 shape = shape,
@@ -697,6 +701,7 @@ private fun YumaSwitch(
     onCheckedChange: (Boolean) -> Unit,
 ) {
     Switch(
+        modifier = Modifier.hiddenFromTalkBack(),
         checked = checked,
         onCheckedChange = onCheckedChange,
         thumbContent = {
@@ -824,6 +829,7 @@ private fun AudioPassModeRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .optionRowSemantics(selected)
             .yumaClickable(enabled = enabled, onClick = onClick)
             .yumaGlassCard(
                 shape = shape,

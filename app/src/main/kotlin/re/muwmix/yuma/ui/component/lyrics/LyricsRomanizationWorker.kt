@@ -13,19 +13,24 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 import re.muwmix.yuma.lyrics.model.LyricsEntry
 import re.muwmix.yuma.lyrics.language.LyricsRomanizationPreferences
 import re.muwmix.yuma.lyrics.language.Romanizer.providedRomanizedTextForEntry
 import re.muwmix.yuma.lyrics.language.Romanizer.providedRomanizedWordsForEntry
+import re.muwmix.yuma.lyrics.language.Romanizer
 import re.muwmix.yuma.lyrics.language.Romanizer.romanizeLyricsLine
 import re.muwmix.yuma.lyrics.language.Romanizer.romanizeLyricsWordWithLineContext
 import re.muwmix.yuma.lyrics.language.Romanizer.shouldRomanizeLyricsLine
 import re.muwmix.yuma.utils.reportException
+
+private val NoDictionaryDownloads = MutableStateFlow(0)
 
 @Composable
 internal fun LyricsRomanizationEffect(
@@ -40,11 +45,14 @@ internal fun LyricsRomanizationEffect(
         mutableStateOf<Any?>(null)
     }
 
-    LaunchedEffect(lyricsEntries, isTtmlFormat, romanizationPreferences, isReadyToParse) {
+    // O dicionário de japonês é baixado na primeira letra que precisa dele; quando chega, a letra é refeita.
+    val dictionaryDownloads by (Romanizer.japaneseDictionary?.downloads ?: NoDictionaryDownloads).collectAsStateWithLifecycle()
+
+    LaunchedEffect(lyricsEntries, isTtmlFormat, romanizationPreferences, isReadyToParse, dictionaryDownloads) {
         if (!isReadyToParse) return@LaunchedEffect
         if (!romanizationPreferences.isEnabled) return@LaunchedEffect
         if (lyricsEntries.isEmpty()) return@LaunchedEffect
-        val romanizationKey = Triple(lyricsEntries, isTtmlFormat, romanizationPreferences)
+        val romanizationKey = listOf(lyricsEntries, isTtmlFormat, romanizationPreferences, dictionaryDownloads)
         if (romanizationKey == appliedRomanizationKey) return@LaunchedEffect
 
         val enriched =

@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import kotlinx.coroutines.CoroutineScope
 import re.muwmix.yuma.R
 import re.muwmix.yuma.innertube.models.SongItem
@@ -53,6 +54,7 @@ fun LazyListScope.chartsTopVideosSection(
                     modifier =
                         Modifier
                             .combinedClickable(
+                                role = Role.Button,
                                 onClick = { onVideoClick(video) },
                                 onLongClick = { onVideoLongClick(video) },
                             ),

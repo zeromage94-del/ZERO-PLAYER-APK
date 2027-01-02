@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -34,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -98,7 +100,7 @@ internal fun AddToPlaylistContent(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .clickable(onClick = onCreatePlaylistClick)
+                        .clickable(role = Role.Button, onClick = onCreatePlaylistClick)
                         .padding(horizontal = 8.dp),
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
             )
@@ -134,7 +136,7 @@ internal fun AddToPlaylistContent(
                         Modifier
                             .fillMaxWidth()
                             .background(rowBackground)
-                            .clickable(enabled = !isAddingToPlaylist) {
+                            .toggleable(value = isSelected, enabled = !isAddingToPlaylist, role = Role.Checkbox) {
                                 onTogglePlaylist(playlist.id)
                             },
                     verticalAlignment = Alignment.CenterVertically,

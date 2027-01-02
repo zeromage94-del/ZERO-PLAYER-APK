@@ -57,6 +57,7 @@ import re.muwmix.yuma.widget.LoadWidgetInsightsUseCase
 import re.muwmix.yuma.widget.MusicWidget
 import re.muwmix.yuma.widget.MusicWidgetKeys
 import re.muwmix.yuma.widget.NowPlayingCardWidget
+import re.muwmix.yuma.playback.tile.PlaybackTileState
 import re.muwmix.yuma.widget.PlaybackCapsuleWidget
 import re.muwmix.yuma.widget.PlaybackCommandWidget
 import re.muwmix.yuma.widget.PlaybackDeckWidget
@@ -155,6 +156,7 @@ internal class MusicServiceWidgetUpdater(
         val progress = player.playbackProgress()
         val nextArtUri = neighborArtworkUri(player.nextMediaItemIndex)
         val prevArtUri = neighborArtworkUri(player.previousMediaItemIndex)
+        PlaybackTileState.current.value = PlaybackTileState(title = meta?.title?.toString(), isPlaying = isActivelyPlaying)
 
         val manager = GlanceAppWidgetManager(service)
         val installed = queryInstalledWidgets(manager, playbackWidgets)

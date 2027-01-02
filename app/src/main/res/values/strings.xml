@@ -215,6 +215,7 @@
     <string name="add_anyway">Add anyway</string>
     <string name="duplicates_description_single">The song is already in your playlist</string>
     <string name="duplicates_description_multiple">%d songs are already in your playlist</string>
+    <string name="no_songs">No songs</string>
     <plurals name="n_song">
         <item quantity="one">%d song</item>
         <item quantity="other">%d songs</item>
@@ -761,7 +762,6 @@
     <string name="ambient_glow_desc">Soft neon light around the player card</string>
     <string name="live_background">Live Background</string>
     <string name="live_background_desc">Fluid animated gradient backdrop</string>
-    <string name="more_visual_effects_coming_soon">More visual effects coming soon…</string>
     <string name="tap_to_delete_offline_cache">Tap to delete offline cache</string>
     <string name="downloading_ellipsis">Downloading…</string>
     <string name="tap_to_cancel">Tap to cancel</string>
@@ -2178,4 +2178,12 @@
     <string name="debug_filter_providers">Providers</string>
     <string name="debug_filter_errors">Errors</string>
     <string name="debug_buffer_ahead_format">%1$d%% (%2$d sec ahead)</string>
+    <string name="settings_search_hint">Search settings</string>
+    <string name="auto_backup_title">Weekly automatic backup</string>
+    <string name="auto_backup_off_desc">Saves your library and settings every week in a folder you choose and keeps the 4 latest copies. Accounts are not included.</string>
+    <string name="auto_backup_waiting">On. The first copy is made in a few moments.</string>
+    <string name="auto_backup_last_copy">Last copy: %1$s</string>
+    <string name="auto_backup_failed">The last attempt failed. Turn it off and on again to choose the folder.</string>
+    <string name="auto_backup_folder_refused">Android did not give access to this folder. Choose another one.</string>
+    <string name="lyrics_romanize_japanese_desc">Downloads a 13 MB dictionary the first time it is needed</string>
 </resources>

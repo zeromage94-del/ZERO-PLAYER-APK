@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,7 +52,7 @@ fun NavigationTitle(
                 .fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
                 .then(if (onClick != null) Modifier.focusable() else Modifier)
-                .clickable(enabled = onClick != null) {
+                .clickable(role = Role.Button, enabled = onClick != null) {
                     onClick?.invoke()
                 }.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp),
     ) {

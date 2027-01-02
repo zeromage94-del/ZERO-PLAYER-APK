@@ -168,6 +168,7 @@
     <string name="add_anyway">Adicionar mesmo assim</string>
     <string name="duplicates_description_single">A música já está na sua playlist</string>
     <string name="duplicates_description_multiple">%d músicas já estão na sua playlist</string>
+    <string name="no_songs">Nenhuma música</string>
     <plurals name="n_song">
         <item quantity="one">%d música</item>
         <item quantity="many">%d músicas</item>
@@ -1118,7 +1119,6 @@
     <string name="ambient_glow_desc">Luz neon suave em volta do cartão do player</string>
     <string name="live_background">Fundo vivo</string>
     <string name="live_background_desc">Fundo em gradiente animado</string>
-    <string name="more_visual_effects_coming_soon">Mais efeitos visuais em breve…</string>
     <string name="tap_to_delete_offline_cache">Toque para apagar o cache offline</string>
     <string name="downloading_ellipsis">Baixando…</string>
     <string name="tap_to_cancel">Toque para cancelar</string>
@@ -2174,4 +2174,12 @@
     <string name="debug_filter_providers">Provedores</string>
     <string name="debug_filter_errors">Erros</string>
     <string name="debug_buffer_ahead_format">%1$d%% (%2$d s à frente)</string>
+    <string name="settings_search_hint">Buscar nos ajustes</string>
+    <string name="auto_backup_title">Backup automático semanal</string>
+    <string name="auto_backup_off_desc">Salva a biblioteca e as configurações toda semana numa pasta que você escolher e mantém as 4 últimas cópias. As contas não vão junto.</string>
+    <string name="auto_backup_waiting">Ligado. A primeira cópia é feita em instantes.</string>
+    <string name="auto_backup_last_copy">Última cópia: %1$s</string>
+    <string name="auto_backup_failed">A última tentativa falhou. Desligue e ligue de novo para escolher a pasta.</string>
+    <string name="auto_backup_folder_refused">O Android não deu acesso a essa pasta. Escolha outra.</string>
+    <string name="lyrics_romanize_japanese_desc">Baixa um dicionário de 13 MB na primeira vez que precisar</string>
 </resources>

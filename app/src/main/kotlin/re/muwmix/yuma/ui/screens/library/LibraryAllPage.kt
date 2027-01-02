@@ -17,7 +17,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -31,6 +30,7 @@ import re.muwmix.yuma.constants.LikeSource
 import re.muwmix.yuma.spotify.SpotifyLibraryViewModel
 import re.muwmix.yuma.ui.component.ExpressivePullToRefreshBox
 import re.muwmix.yuma.ui.main.LocalDatabase
+import re.muwmix.yuma.ui.utils.songCountText
 import re.muwmix.yuma.utils.rememberEnumPreference
 import re.muwmix.yuma.utils.rememberPreference
 
@@ -90,20 +90,20 @@ internal fun LibraryAllPage(
         listOf(
             LibraryShortcut(
                 title = stringResource(R.string.library_shortcut_liked),
-                detail = pluralStringResource(R.plurals.n_song, likedCount, likedCount),
+                detail = songCountText(likedCount),
                 iconRes = R.drawable.favorite,
                 transformKey = "playlist-liked",
                 onClick = { navController.navigate("auto_playlist/liked") },
             ),
             LibraryShortcut(
                 title = stringResource(R.string.library_shortcut_downloaded),
-                detail = pluralStringResource(R.plurals.n_song, downloadedCount, downloadedCount),
+                detail = songCountText(downloadedCount),
                 iconRes = R.drawable.offline,
                 onClick = { navController.navigate("auto_playlist/downloaded") },
             ),
             LibraryShortcut(
                 title = stringResource(R.string.library_shortcut_on_device),
-                detail = pluralStringResource(R.plurals.n_song, localCount, localCount),
+                detail = songCountText(localCount),
                 iconRes = R.drawable.snippet_folder,
                 onClick = { navController.navigate("local_songs") },
             ),

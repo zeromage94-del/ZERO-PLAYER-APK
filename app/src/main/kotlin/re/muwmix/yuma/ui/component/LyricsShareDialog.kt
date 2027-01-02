@@ -41,6 +41,7 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.Button
@@ -68,6 +69,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -672,7 +674,7 @@ private fun ControlsSection(
                                     .fillMaxWidth()
                                     .heightIn(min = 64.dp)
                                     .clip(MaterialTheme.shapes.large)
-                                    .clickable { onOptionsChange(options.copy(showArtwork = !options.showArtwork)) }
+                                    .toggleable(value = options.showArtwork, role = Role.Switch) { onOptionsChange(options.copy(showArtwork = it)) }
                                     .padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -693,7 +695,7 @@ private fun ControlsSection(
                             Spacer(modifier = Modifier.width(16.dp))
                             YumaSwitch(
                                 checked = options.showArtwork,
-                                onCheckedChange = { onOptionsChange(options.copy(showArtwork = it)) },
+                                onCheckedChange = null,
                             )
                         }
                     }
@@ -802,7 +804,7 @@ private fun LyricsAspectRatioOption(
                 .widthIn(min = 96.dp)
                 .heightIn(min = 48.dp)
                 .clip(optionShape)
-                .clickable(onClick = onClick),
+                .clickable(role = Role.Button, onClick = onClick),
         shape = optionShape,
         color = containerColor,
         contentColor = contentColor,
@@ -859,7 +861,7 @@ private fun LyricsStyleOption(
                 .widthIn(min = 108.dp)
                 .heightIn(min = 48.dp)
                 .clip(optionShape)
-                .clickable(onClick = onClick),
+                .clickable(role = Role.Button, onClick = onClick),
         shape = optionShape,
         color = containerColor,
         border = BorderStroke(width = if (selected) 1.5.dp else 1.dp, color = borderColor),

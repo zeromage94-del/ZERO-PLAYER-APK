@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -104,6 +105,7 @@ fun BrowseScreen(
                                     coverUrl = item.thumbnail,
                                 )
                                 .combinedClickable(
+                                role = Role.Button,
                                 onClick = {
                                     when (item) {
                                         is AlbumItem -> navController.navigate("album/${item.id}")

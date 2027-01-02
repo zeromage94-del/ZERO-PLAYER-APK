@@ -40,6 +40,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -168,6 +169,7 @@ internal fun HeroRollCard(
                     )
                     .size(focus)
                     .clickable(
+                        role = Role.Button,
                         interactionSource = null,
                         indication = null,
                         enabled = !rolling,
@@ -235,6 +237,7 @@ internal fun HeroRollCard(
                             .clip(CircleShape)
                             .background(HeroCarouselTokens.ArtOverlayButtonSurface)
                             .clickable(
+                                role = Role.Button,
                                 enabled = !rolling,
                                 onClick = {
                                     if (result != null && !isResultPlaying) {
@@ -280,7 +283,7 @@ internal fun HeroRollCard(
                                 .heightIn(min = HeroCarouselTokens.MinTouchTarget)
                                 .clip(CircleShape)
                                 .background(HeroCarouselTokens.ArtOverlayButtonSecondarySurface)
-                                .clickable(onClick = onRoll)
+                                .clickable(role = Role.Button, onClick = onRoll)
                                 .padding(horizontal = 16.dp, vertical = 10.dp)
                         ) {
                             HeroRollDie(spinning = false, animationsDisabled = animationsDisabled)

@@ -24,7 +24,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
@@ -37,6 +36,7 @@ import re.muwmix.yuma.ui.haptics.rememberYumaHaptics
 import re.muwmix.yuma.ui.player.player_0.buttons.PlayerAction
 import re.muwmix.yuma.ui.state.QueueUiState
 import re.muwmix.yuma.ui.theme.sectionTitle
+import re.muwmix.yuma.ui.utils.songCountText
 import re.muwmix.yuma.utils.makeTimeString
 
 /** Cabeçalho da fila: quantas músicas, quanto tempo e o que dá para fazer com ela, com nome em cada botão. */
@@ -52,7 +52,7 @@ internal fun QueueHeader(
     val haptics = rememberYumaHaptics()
     val context = LocalContext.current
     val songCount = queueState.songCount.takeIf { it != 0 } ?: queueState.queueWindows.size
-    val songs = pluralStringResource(R.plurals.n_song, songCount, songCount)
+    val songs = songCountText(songCount)
     val summary = remember(songs, queueState.queueDurationMs, context) {
         if (queueState.queueDurationMs > 0L) {
             "$songs · ${makeTimeString(queueState.queueDurationMs, context)}"

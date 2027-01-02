@@ -25,7 +25,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -39,6 +38,7 @@ import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.theme.LocalYumaColors
 import re.muwmix.yuma.ui.theme.yumaClickable
 import re.muwmix.yuma.ui.theme.yumaGlassCard
+import re.muwmix.yuma.ui.utils.songCountText
 
 @Composable
 internal fun LocalSongControlsCard(
@@ -59,7 +59,7 @@ internal fun LocalSongControlsCard(
                 .padding(horizontal = SettingsDimensions.ScreenHorizontalPadding, vertical = 8.dp),
     ) {
         Text(
-            text = pluralStringResource(R.plurals.n_song, visibleSongCount, visibleSongCount),
+            text = songCountText(visibleSongCount),
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.secondary,
             maxLines = 1,

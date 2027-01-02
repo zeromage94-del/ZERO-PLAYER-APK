@@ -33,6 +33,7 @@ import re.muwmix.yuma.playback.host.*
 import re.muwmix.yuma.playback.listeners.*
 import re.muwmix.yuma.playback.queue.*
 import re.muwmix.yuma.playback.service.*
+import re.muwmix.yuma.playback.tile.PlaybackTileState
 import re.muwmix.yuma.playback.session.*
 
 import android.app.ActivityManager
@@ -1681,6 +1682,7 @@ class MusicService :
             isBecomingNoisyRegistered = false
         }
         SpotifyPlaceholders.isOnline = { true }
+        PlaybackTileState.current.value = PlaybackTileState()
         serviceLifecycle.onDestroy {
             super.onDestroy()
         }

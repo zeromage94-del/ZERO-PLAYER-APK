@@ -13,13 +13,13 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import re.muwmix.yuma.R
 import re.muwmix.yuma.constants.ListThumbnailSize
 import re.muwmix.yuma.constants.YumaThumbnailCornerRadius
 import re.muwmix.yuma.db.entities.Playlist
 import re.muwmix.yuma.ui.theme.zeroShape
+import re.muwmix.yuma.ui.utils.songCountText
 
 @Composable
 fun PlaylistListItem(
@@ -36,17 +36,9 @@ fun PlaylistListItem(
         } else {
             val remoteSongCount = playlist.playlist.remoteSongCount
             if (playlist.songCount == 0 && remoteSongCount != null) {
-                pluralStringResource(
-                    R.plurals.n_song,
-                    remoteSongCount,
-                    remoteSongCount,
-                )
+                songCountText(remoteSongCount)
             } else {
-                pluralStringResource(
-                    R.plurals.n_song,
-                    playlist.songCount,
-                    playlist.songCount,
-                )
+                songCountText(playlist.songCount)
             }
         },
     badges = badges,

@@ -26,7 +26,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.coerceAtLeast
@@ -63,6 +62,7 @@ import re.muwmix.yuma.ui.screens.collection.mosaicCovers
 import re.muwmix.yuma.ui.screens.playlist.CachePlaylistViewModel
 import re.muwmix.yuma.ui.utils.ItemWrapper
 import re.muwmix.yuma.ui.utils.backToMain
+import re.muwmix.yuma.ui.utils.songCountText
 import re.muwmix.yuma.utils.joinByBullet
 import re.muwmix.yuma.utils.rememberEnumPreference
 import re.muwmix.yuma.utils.rememberPreference
@@ -244,7 +244,7 @@ fun CachePlaylistScreen(
                     title = title,
                     metadata =
                         joinByBullet(
-                            pluralStringResource(R.plurals.n_song, visibleSongs.size, visibleSongs.size),
+                            songCountText(visibleSongs.size),
                             collectionDuration(visibleSongs.sumOf { it.duration.coerceAtLeast(0) }),
                         ),
                     covers = remember(visibleSongs) { mosaicCovers(visibleSongs.map { it.thumbnailUrl }) },

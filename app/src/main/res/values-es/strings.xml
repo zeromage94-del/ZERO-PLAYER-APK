@@ -652,7 +652,6 @@
     <string name="codec_info_desc">Mostrar formato de audio y frecuencia de muestreo encima de la barra de búsqueda</string>
     <string name="ambient_glow">Resplandor ambiental</string>
     <string name="ambient_glow_desc">Luz neón suave alrededor de la tarjeta del reproductor</string>
-    <string name="more_visual_effects_coming_soon">Más efectos visuales próximamente…</string>
     <string name="save_track_offline">Guardar canción para escuchar sin conexión</string>
     <string name="translate_lyrics_desc">Traducir las letras guardadas en caché mediante IA o un traductor</string>
     <string name="update_available_format">Actualización disponible (%1$s)</string>

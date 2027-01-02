@@ -39,6 +39,7 @@ import re.muwmix.yuma.ui.settings.SettingsAnimations
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.theme.LocalYumaColors
 import re.muwmix.yuma.ui.theme.yumaClickable
+import re.muwmix.yuma.ui.utils.optionRowSemantics
 import re.muwmix.yuma.utils.GitCommit
 import re.muwmix.yuma.ui.theme.zeroShape
 
@@ -116,6 +117,7 @@ internal fun ChannelSelectChip(
 
     Box(
         modifier = modifier
+            .optionRowSemantics(isSelected)
             .yumaClickable(enabled = enabled, pressedScale = SettingsAnimations.PressScale, onClick = onClick)
             .clip(zeroShape(12.dp))
             .background(containerColor)

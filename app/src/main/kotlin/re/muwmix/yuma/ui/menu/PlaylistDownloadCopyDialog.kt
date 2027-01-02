@@ -1,12 +1,13 @@
 package re.muwmix.yuma.ui.menu
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -21,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -147,13 +149,12 @@ fun PlaylistDownloadCopyDialog(
                             modifier =
                                 Modifier
                                     .fillMaxWidth()
-                                    .clickable { selected = if (checked) selected - song.id else selected + song.id }
+                                    .toggleable(value = checked, role = Role.Checkbox) { c -> selected = if (c) selected + song.id else selected - song.id }
                                     .padding(vertical = 2.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Checkbox(checked = checked, onCheckedChange = { c ->
-                                selected = if (c) selected + song.id else selected - song.id
-                            })
+                            // Com onCheckedChange a caixa teria a própria área de toque de 48 dp; a linha já é a caixa.
+                            Checkbox(checked = checked, onCheckedChange = null, modifier = Modifier.padding(12.dp))
                             Text(
                                 text = song.song.title + song.artists.joinToString(prefix = " · ") { it.name }.takeIf { song.artists.isNotEmpty() }.orEmpty(),
                                 maxLines = 1,
@@ -229,10 +230,10 @@ private fun ChoiceRow(
     onClick: () -> Unit,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth().selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RadioButton(selected = selected, onClick = onClick)
+        RadioButton(selected = selected, onClick = null, modifier = Modifier.padding(12.dp))
         Text(label, style = MaterialTheme.typography.bodyLarge)
     }
 }

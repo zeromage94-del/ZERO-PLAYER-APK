@@ -56,6 +56,7 @@ internal fun LyricsRomanizationSection(
         item {
             SwitchPreference(
                 title = { Text(stringResource(R.string.lyrics_romanize_japanese)) },
+                description = stringResource(R.string.lyrics_romanize_japanese_desc),
                 icon = { Icon(painterResource(R.drawable.lyrics), null) },
                 checked = lyricsRomanizeJapanese,
                 onCheckedChange = onLyricsRomanizeJapaneseChange,

@@ -37,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import re.muwmix.yuma.R
 import re.muwmix.yuma.ui.component.MarqueeText
@@ -92,7 +93,7 @@ fun SettingsSegmentedItem(
             .yumaGlassCard(shape = shape, backgroundColor = colors.glassBackground, borderColor = colors.glassBorder, position = position)
             .clip(shape)
             .focusable()
-            .clickable(interactionSource = interactionSource, indication = null, onClick = item.onClick),
+            .clickable(role = Role.Button, interactionSource = interactionSource, indication = null, onClick = item.onClick),
     ) {
         Row(
             modifier = Modifier

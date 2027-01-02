@@ -15,7 +15,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -330,18 +332,23 @@ fun ItemDownloadBadge(
 
         STATE_QUEUED, STATE_DOWNLOADING -> {
             if (percent > 0f) {
-                Box(contentAlignment = Alignment.Center, modifier = modifier) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = modifier.padding(end = 4.dp),
+                ) {
                     CircularProgressIndicator(
                         progress = { percent / 100f },
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(14.dp),
                         strokeWidth = 2.dp,
                         trackColor = MaterialTheme.colorScheme.outlineVariant,
                     )
                     Text(
                         text = "${percent.toInt()}%",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontSize = 8.sp,
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp, fontFeatureSettings = "tnum"),
                         color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        softWrap = false,
                     )
                 }
             } else {

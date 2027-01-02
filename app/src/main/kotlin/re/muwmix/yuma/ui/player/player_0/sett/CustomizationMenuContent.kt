@@ -5,14 +5,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import re.muwmix.yuma.R
 import re.muwmix.yuma.constants.ShowInlineLyricsKey
 import re.muwmix.yuma.ui.player.player_0.PlayerMenuTitle
@@ -104,14 +99,6 @@ fun CustomizationMenuContent(
             onCheckedChange = setShowInlineLyrics,
             index = 5,
             count = count,
-        )
-
-        Text(
-            text = stringResource(R.string.more_visual_effects_coming_soon),
-            color = Color.White.copy(alpha = SettingsDimensions.YumaRowSubtitleAlpha),
-            fontSize = 12.sp,
-            lineHeight = 16.sp,
-            modifier = Modifier.padding(start = 8.dp, top = 8.dp)
         )
     }
 }

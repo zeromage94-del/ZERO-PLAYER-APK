@@ -48,6 +48,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -212,7 +213,7 @@ private fun ProviderRow(
             .height(rowHeight)
             .clip(zeroShape(SettingsDimensions.GlassCornerRadius))
             .background(rowBg)
-            .then(if (onTap != null) Modifier.clickable(onClick = onTap) else Modifier)
+            .then(if (onTap != null) Modifier.clickable(role = Role.Button, onClick = onTap) else Modifier)
             .padding(start = 16.dp, end = if (draggable) 6.dp else 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

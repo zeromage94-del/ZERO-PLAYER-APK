@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import re.muwmix.yuma.LocalPlayerAwareWindowInsets
@@ -116,7 +117,7 @@ fun PalettePickerScreen(navController: NavController) {
                                         color = if (isSelected) MaterialTheme.colorScheme.onSurface else Color.Transparent,
                                         shape = CircleShape,
                                     )
-                                    .clickable {
+                                    .clickable(role = Role.Button) {
                                         select(hexString)
                                     },
                                 contentAlignment = Alignment.Center,

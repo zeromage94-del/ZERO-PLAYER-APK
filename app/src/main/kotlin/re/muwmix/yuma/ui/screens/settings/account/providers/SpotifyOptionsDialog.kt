@@ -33,6 +33,8 @@ import re.muwmix.yuma.ui.component.YumaSwitch
 import re.muwmix.yuma.ui.screens.settings.SpotifyLoginSheet
 import re.muwmix.yuma.ui.theme.yumaClickable
 import re.muwmix.yuma.ui.theme.zeroShape
+import re.muwmix.yuma.ui.utils.hiddenFromTalkBack
+import re.muwmix.yuma.ui.utils.switchRowSemantics
 
 @Composable
 fun AccountSpotifyLoginSheet(
@@ -115,6 +117,7 @@ internal fun SpotifyOptionsDialog(
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .switchRowSemantics(showSpotifyPlaylists)
                             .yumaClickable(onClick = {
                                 onShowSpotifyPlaylistsChange(!showSpotifyPlaylists)
                             }),
@@ -142,6 +145,7 @@ internal fun SpotifyOptionsDialog(
                                 )
                             }
                             YumaSwitch(
+                                modifier = Modifier.hiddenFromTalkBack(),
                                 checked = showSpotifyPlaylists,
                                 onCheckedChange = onShowSpotifyPlaylistsChange,
                             )

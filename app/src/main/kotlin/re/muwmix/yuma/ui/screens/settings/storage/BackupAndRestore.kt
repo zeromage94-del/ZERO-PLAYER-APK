@@ -36,6 +36,11 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import java.text.DateFormat
+import java.util.Date
+import re.muwmix.yuma.storage.AutoBackup
+import re.muwmix.yuma.storage.AutoBackupState
+import re.muwmix.yuma.ui.component.SwitchPreference
 import re.muwmix.yuma.ui.screens.settings.components.YumaSettingsScaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -150,6 +155,16 @@ fun BackupAndRestore(
                 viewModel.backup(context, uri, pendingBackupCategories)
             }
         }
+    val autoBackup by remember(context) { AutoBackup.state(context) }.collectAsStateWithLifecycle(initialValue = AutoBackupState())
+    val autoBackupFolderLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+            if (uri == null) return@rememberLauncherForActivityResult
+            coroutineScope.launch {
+                if (!AutoBackup.enable(context, uri)) {
+                    snackbarHostState.showSnackbar(resources.getString(R.string.auto_backup_folder_refused))
+                }
+            }
+        }
     val restoreLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) {
@@ -222,6 +237,22 @@ fun BackupAndRestore(
                             val formatter = DateTimeFormatter.ofPattern("yyyyMMdd_HHmm")
                             val filename = "ZeroPlayer_Completo_${LocalDateTime.now().format(formatter)}.backup"
                             backupLauncher.launch(filename)
+                        },
+                    )
+                }
+
+                item {
+                    SwitchPreference(
+                        title = { Text(stringResource(R.string.auto_backup_title)) },
+                        description = autoBackupDescription(autoBackup),
+                        icon = { Icon(painterResource(R.drawable.backup), null) },
+                        checked = autoBackup.folder != null,
+                        onCheckedChange = { enabled ->
+                            if (enabled) {
+                                autoBackupFolderLauncher.launch(null)
+                            } else {
+                                coroutineScope.launch { AutoBackup.disable(context) }
+                            }
                         },
                     )
                 }
@@ -432,6 +463,19 @@ fun BackupAndRestore(
         stepText = backupRestoreProgress?.step ?: progressStatus,
         indeterminate = backupRestoreProgress?.indeterminate ?: false,
     )
+}
+
+@Composable
+private fun autoBackupDescription(state: AutoBackupState): String {
+    if (state.folder == null) return stringResource(R.string.auto_backup_off_desc)
+    val lastCopy =
+        if (state.lastSuccessMs > 0L) {
+            val date = remember(state.lastSuccessMs) { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(state.lastSuccessMs)) }
+            stringResource(R.string.auto_backup_last_copy, date)
+        } else {
+            stringResource(R.string.auto_backup_waiting)
+        }
+    return if (state.lastFailed) "${stringResource(R.string.auto_backup_failed)}\n$lastCopy" else lastCopy
 }
 
 @Composable

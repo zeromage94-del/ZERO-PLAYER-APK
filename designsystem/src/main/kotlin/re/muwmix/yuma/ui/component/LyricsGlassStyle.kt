@@ -102,7 +102,7 @@ data class LyricsGlassStyle(
 
             val dominantSwatch = palette.dominantSwatch
 
-            val tintColor = vibrantSwatch?.let { Color(it.rgb) } ?: Color(0xFF6366F1)
+            val tintColor = vibrantSwatch?.let { Color(it.rgb) } ?: Color(0xFFD9BC74)
             val bgDominant = dominantSwatch?.let { Color(it.rgb) } ?: Color.Black
 
             val hsv = FloatArray(3)

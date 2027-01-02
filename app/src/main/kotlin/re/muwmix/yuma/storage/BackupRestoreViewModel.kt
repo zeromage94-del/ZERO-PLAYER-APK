@@ -23,7 +23,6 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import re.muwmix.yuma.R
@@ -46,14 +45,12 @@ import re.muwmix.yuma.db.inspectRestoredDatabase
 import re.muwmix.yuma.extensions.zipInputStream
 import re.muwmix.yuma.download.LocalIntegrityReport
 import re.muwmix.yuma.download.LocalLibraryIntegrityChecker
-import re.muwmix.yuma.extensions.zipOutputStream
 import re.muwmix.yuma.playback.MusicService
 import re.muwmix.yuma.playback.queue.PersistedQueueFile
 import re.muwmix.yuma.utils.dataStore
 import re.muwmix.yuma.utils.reportException
 import java.io.File
 import java.io.ByteArrayOutputStream
-import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
@@ -61,7 +58,6 @@ import java.io.InputStreamReader
 import java.io.OutputStream
 import java.io.PushbackReader
 import java.io.Reader
-import java.util.zip.ZipEntry
 import javax.inject.Inject
 import kotlin.math.roundToInt
 
@@ -250,94 +246,9 @@ class BackupRestoreViewModel
             viewModelScope.launch(Dispatchers.IO) {
                 val title = context.getString(R.string.backup_in_progress)
                 try {
-                    // Só "Conta" marcada também precisa do arquivo de preferências: é nele que ela fica.
-                    val includePreferences = BackupCategory.SETTINGS in categories || BackupCategory.ACCOUNT in categories
-                    val includeLibrary = BackupCategory.LIBRARY in categories
-                    val dbFile = context.getDatabasePath(InternalDatabase.DB_NAME)
-
-                    // Começa estimando 1 arquivo de banco até resolver os arquivos reais dentro de withFilesUnchanged.
-                    var totalUnits = (if (includePreferences) 1 else 0) + (if (includeLibrary) 2 else 0)
-                    var completedUnits = 0
-                    var lastPercent = -1
-                    var lastStep = ""
-
-                    fun emit(
-                        step: String,
-                        unitFraction: Float = 0f,
-                        indeterminate: Boolean = false,
-                    ) {
-                        val unitSpan = 100f / totalUnits.coerceAtLeast(1)
-                        val p =
-                            ((completedUnits + unitFraction.coerceIn(0f, 1f)) * unitSpan)
-                                .roundToInt()
-                                .coerceIn(0, 100)
-                        if (p != lastPercent || step != lastStep) {
-                            lastPercent = p
-                            lastStep = step
-                            emitProgress(
-                                title = title,
-                                step = step,
-                                percent = p,
-                                indeterminate = indeterminate,
-                            )
-                        }
-                    }
-
-                    context.applicationContext.contentResolver.openOutputStream(uri)?.use { outputStream ->
-                        outputStream.buffered().zipOutputStream().use { zipStream ->
-                            if (includePreferences) {
-                                emit(context.getString(R.string.backup_step_export_settings), indeterminate = true)
-                                zipStream.putNextEntry(ZipEntry(SETTINGS_XML_FILENAME))
-                                writeSettingsToXml(context, zipStream, categories)
-                                zipStream.closeEntry()
-                                completedUnits++
-                            }
-
-                            if (includeLibrary) {
-                                emit(context.getString(R.string.backup_step_checkpoint_database), indeterminate = true)
-                                database.awaitIdle()
-                                database.checkpoint()
-                                completedUnits++
-
-                                val buffer = ByteArray(BUFFER_SIZE)
-                                database.withFilesUnchanged {
-                                    // Resolvido após checkpoint e sob lock para evitar copiar arquivos recém-removidos ou vazios.
-                                    // Sem o -shm: ele não guarda dados, e lê-lo com o banco aberto solta as travas POSIX do SQLite.
-                                    val dbFiles =
-                                        listOf(
-                                            dbFile,
-                                            dbFile.resolveSibling("${InternalDatabase.DB_NAME}-wal"),
-                                            dbFile.resolveSibling("${InternalDatabase.DB_NAME}-journal"),
-                                        ).filter { it.exists() && it.length() > 0L }
-                                    totalUnits = (if (includePreferences) 1 else 0) + 1 + dbFiles.size.coerceAtLeast(1)
-                                    dbFiles.forEach { file ->
-                                        if (!file.exists() || file.length() <= 0L) return@forEach
-                                        val fileSize = file.length().coerceAtLeast(1L)
-                                        var bytesCopied = 0L
-                                        emit(
-                                            context.getString(R.string.backup_step_copying_file, file.name),
-                                            unitFraction = 0f,
-                                            indeterminate = false,
-                                        )
-                                        zipStream.putNextEntry(ZipEntry(file.name))
-                                        FileInputStream(file).use { input ->
-                                            while (true) {
-                                                val read = input.read(buffer)
-                                                if (read <= 0) break
-                                                zipStream.write(buffer, 0, read)
-                                                bytesCopied += read
-                                                emit(
-                                                    context.getString(R.string.backup_step_copying_file, file.name),
-                                                    unitFraction = bytesCopied.toFloat() / fileSize.toFloat(),
-                                                    indeterminate = false,
-                                                )
-                                            }
-                                        }
-                                        zipStream.closeEntry()
-                                        completedUnits++
-                                    }
-                                }
-                            }
+                    context.applicationContext.contentResolver.openOutputStream(uri)?.use { output ->
+                        writeBackup(context, database, output, categories) { step, percent, indeterminate ->
+                            emitProgress(title = title, step = step, percent = percent, indeterminate = indeterminate)
                         }
                     } ?: throw IllegalStateException("Failed to open output stream")
 
@@ -531,55 +442,6 @@ class BackupRestoreViewModel
                     _backupRestoreProgress.value = null
                 }
             }
-        }
-
-        private suspend fun writeSettingsToXml(
-            context: Context,
-            outputStream: java.io.OutputStream,
-            categories: Set<BackupCategory>,
-        ) {
-            val prefs =
-                context.dataStore.data
-                    .first()
-                    .asMap()
-            val serializer = android.util.Xml.newSerializer()
-            serializer.setOutput(outputStream, "UTF-8")
-            serializer.startDocument("UTF-8", true)
-            serializer.startTag(null, "ArchiveTuneBackup")
-            serializer.startTag(null, "Settings")
-
-            for ((key, value) in prefs) {
-                if (!belongsToBackup(key.name, categories)) continue
-                val tagName =
-                    when (value) {
-                        is Boolean -> "boolean"
-                        is Int -> "int"
-                        is Long -> "long"
-                        is Float -> "float"
-                        is String -> "string"
-                        is Set<*> -> "string-set"
-                        else -> null
-                    }
-                if (tagName != null) {
-                    serializer.startTag(null, tagName)
-                    serializer.attribute(null, "name", key.name)
-                    if (value is Set<*>) {
-                        value.forEach { item ->
-                            serializer.startTag(null, "item")
-                            serializer.text(item.toString())
-                            serializer.endTag(null, "item")
-                        }
-                    } else {
-                        serializer.attribute(null, "value", value.toString())
-                    }
-                    serializer.endTag(null, tagName)
-                }
-            }
-
-            serializer.endTag(null, "Settings")
-            serializer.endTag(null, "ArchiveTuneBackup")
-            serializer.endDocument()
-            serializer.flush()
         }
 
         private fun normalizeCsvHeaderCell(value: String): String =

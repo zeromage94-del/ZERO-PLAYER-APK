@@ -74,6 +74,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -95,6 +96,9 @@ import re.muwmix.yuma.ui.theme.yumaGlassCard
 import re.muwmix.yuma.ui.theme.yumaSegmentPosition
 import re.muwmix.yuma.ui.theme.zeroShape
 import re.muwmix.yuma.ui.theme.zeroGroupShape
+import re.muwmix.yuma.ui.utils.hiddenFromTalkBack
+import re.muwmix.yuma.ui.utils.optionRowSemantics
+import re.muwmix.yuma.ui.utils.switchRowSemantics
 
 val LocalPreferenceInGroup = compositionLocalOf { false }
 
@@ -200,6 +204,7 @@ fun PreferenceEntry(
                     .clickable(
                         interactionSource = interactionSource,
                         indication = null,
+                        role = Role.Button,
                         onClick = onClick
                     )
             } else {
@@ -473,6 +478,7 @@ fun PreferenceSelectionOption(
         modifier =
             modifier
                 .fillMaxWidth()
+                .optionRowSemantics(selected)
                 .yumaClickable(pressedScale = 0.96f, onClick = onClick)
                 .yumaGlassCard(
                     shape = shape,
@@ -617,12 +623,13 @@ fun SwitchPreference(
     isEnabled: Boolean = true,
 ) {
     PreferenceEntry(
-        modifier = modifier,
+        modifier = modifier.switchRowSemantics(checked),
         title = title,
         description = description,
         icon = icon,
         trailingContent = {
             YumaSwitch(
+                modifier = Modifier.hiddenFromTalkBack(),
                 checked = checked,
                 onCheckedChange = onCheckedChange,
                 enabled = isEnabled,

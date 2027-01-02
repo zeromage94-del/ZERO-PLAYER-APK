@@ -625,7 +625,7 @@ private fun MediaInfoTonalChip(
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier
             .clip(zeroShape(10.dp))
-            .clickable(onClick = onClick),
+            .clickable(role = Role.Button, onClick = onClick),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -746,7 +746,7 @@ private fun MediaInfoDetailList(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { onCopy(item.value) }
+                        .clickable(role = Role.Button) { onCopy(item.value) }
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                 ) {
                     Column(

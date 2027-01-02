@@ -50,6 +50,8 @@ private const val ACTION_SKIP_NEXT = "re.muwmix.yuma.WIDGET_SKIP_NEXT"
 private const val ACTION_SKIP_PREV = "re.muwmix.yuma.WIDGET_SKIP_PREV"
 private const val TAG = "MusicWidgetActions"
 
+internal fun sendPlayPause(context: Context) = sendWidgetAction(context, ACTION_PLAY_PAUSE)
+
 private fun sendWidgetAction(
     context: Context,
     action: String,

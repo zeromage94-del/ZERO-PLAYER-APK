@@ -22,7 +22,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.unit.Dp
 import androidx.media3.exoplayer.offline.Download
 import androidx.media3.exoplayer.offline.Download.STATE_COMPLETED
@@ -35,7 +34,6 @@ import kotlinx.coroutines.launch
 import re.muwmix.yuma.ui.main.LocalDatabase
 import re.muwmix.yuma.ui.main.LocalDownloadUtil
 import re.muwmix.yuma.ui.main.LocalPlayerConnection
-import re.muwmix.yuma.R
 import re.muwmix.yuma.constants.GridThumbnailHeight
 import re.muwmix.yuma.constants.ListThumbnailSize
 import re.muwmix.yuma.constants.YumaThumbnailCornerRadius
@@ -45,6 +43,7 @@ import re.muwmix.yuma.db.entities.Song
 import re.muwmix.yuma.playback.queues.LocalAlbumRadio
 import re.muwmix.yuma.ui.theme.boldIf
 import re.muwmix.yuma.ui.utils.resize
+import re.muwmix.yuma.ui.utils.songCountText
 import re.muwmix.yuma.utils.joinByBullet
 import re.muwmix.yuma.ui.theme.zeroShape
 
@@ -60,7 +59,7 @@ fun ArtistListItem(
     trailingContent: @Composable RowScope.() -> Unit = {},
 ) = ListItem(
     title = artist.artist.name,
-    subtitle = pluralStringResource(R.plurals.n_song, artist.songCount, artist.songCount),
+    subtitle = songCountText(artist.songCount),
     badges = badges,
     thumbnailContent = {
         AsyncImage(
@@ -90,7 +89,7 @@ fun ArtistGridItem(
     thumbnailHeight: Dp = GridThumbnailHeight,
 ) = GridItem(
     title = artist.artist.name,
-    subtitle = pluralStringResource(R.plurals.n_song, artist.songCount, artist.songCount),
+    subtitle = songCountText(artist.songCount),
     badges = badges,
     thumbnailContent = {
         AsyncImage(
@@ -167,7 +166,7 @@ fun AlbumListItem(
     subtitle =
         joinByBullet(
             album.artists.joinToString { it.name },
-            pluralStringResource(R.plurals.n_song, album.album.songCount, album.album.songCount),
+            songCountText(album.album.songCount),
             album.album.year?.toString(),
         ),
     badges = badges,

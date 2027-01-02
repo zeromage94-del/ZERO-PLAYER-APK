@@ -8,6 +8,7 @@
 
 package re.muwmix.yuma.ui.screens.settings
 
+import androidx.compose.ui.semantics.Role
 import re.muwmix.yuma.utils.mergeLogEntries
 import re.muwmix.yuma.utils.PerformanceTelemetry
 import re.muwmix.yuma.utils.LogcatLineParser
@@ -780,6 +781,7 @@ private fun LogEntryItem(
             Modifier
                 .fillMaxWidth()
                 .combinedClickable(
+                    role = Role.Button,
                     onClick = { isExpanded = !isExpanded },
                     onLongClick = {
                         clipboard.setText(AnnotatedString(entry.message))

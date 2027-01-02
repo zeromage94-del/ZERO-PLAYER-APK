@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -177,7 +178,7 @@ internal fun LyricsMenuTranslate(
                     textStyle = TextStyle(color = Color.White, fontSize = 14.sp, fontFamily = font),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { langExpanded = true },
+                        .clickable(role = Role.Button) { langExpanded = true },
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = MaterialTheme.colorScheme.primary,
                         unfocusedBorderColor = Color.White.copy(alpha = 0.2f),
@@ -187,7 +188,7 @@ internal fun LyricsMenuTranslate(
                 Box(
                     modifier = Modifier
                         .matchParentSize()
-                        .clickable { langExpanded = true }
+                        .clickable(role = Role.Button) { langExpanded = true }
                 )
 
                 YumaDropdownMenu(
