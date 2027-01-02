@@ -1,6 +1,6 @@
 # ZERO PLAYER (Android): status e pendências
 
-Atualizado em 02/01/2027. Branch `main`, versão 2.0.93 (versionCode 122).
+Atualizado em 02/01/2027. Branch `main`, versão 2.0.94 (versionCode 123).
 O que mudou em cada versão está em `RELEASE_NOTES.md`. A seção 4 guarda o histórico até a 1.4.8.
 
 ## 0. Evolução recente: versões 2.0.58 a 2.0.68 (versionCode 87–97)
@@ -17,6 +17,24 @@ Resumo consolidado (detalhes completos por versão em `RELEASE_NOTES.md`):
   - `CarVoiceMusicFilter` bloqueia podcasts, episódios com data no artista, programas em alfabetos não-latinos em buscas latinas, comentários/reações e edições `slowed` não solicitadas, priorizando downloads offline FLAC e playlists salvas.
   - Streaming leve do YouTube (~128 kbps) no Modo Carro ativo por padrão (faixas baixadas continuam 100% offline FLAC), pausa de letras em segundo plano no Modo Carro, janelas maiores no wake-word e debounce de 750 ms nos widgets Glance.
   - Verificação local da `v2.0.68`: **1.485 testes unitários passando (0 falhas)**, `:app:lintGmsMobileUniversalDebug` limpo e `:app:assembleGmsMobileUniversalRelease` (53,94 MB) compilado; Release `v2.0.68` publicada no GitHub Releases com os 4 APKs assinados.
+
+## 0.18 Versão 2.0.94 (versionCode 123): fonte do Overclock em todos os temas, cenas vivas e ícones animados (02/01/2027)
+
+- **Fonte:** Chakra Petch em títulos, botões, chips, abas e selos de todos os temas (`TitleFontFamily`, `AppTypography`). Nomes de música, textos, letras e números que mudam seguem na Google Sans, com `tabular()` onde o estilo virou Chakra. A fonte escolhida pelo usuário continua valendo em tudo.
+- **Cenas vivas** (`designsystem/…/ui/motion`, `app/…/ui/skin`): fundo próprio por tema, que acorda com a música e dorme na pausa; luz na borda da capa no ZERO; marca de "tocando agora", carregando, puxar para atualizar e telas vazias ou com erro por tema. Chave nova "Cenas vivas" (`LiveScenesKey`, ligada por padrão).
+- **Toque e transição:** troca de tema em círculo (`ThemeReveal`), gestos em próxima, anterior, aleatório e repetir, anel ao começar a tocar, ícones da barra inferior, seta de download que vira visto (`DownloadGlyph`), nome da música que entra deslizando.
+- **Movimento reduzido:** o app passou a seguir o "Remover animações" do Android; "Desativar animações" para também as cenas e troca o encolher do toque por escurecer.
+- **Busca nos ajustes:** hífen ignorado, então "wifi" acha "Wi-Fi".
+- **Sem mudança:** reprodução, downloads, FLAC, banco, chaves de preferência existentes e nomes dos temas. Nenhuma biblioteca nova.
+- **Verificação local:** **1.943 testes unitários (0 falhas, 26 pulados)**: `:spotifycore` 95, `:core:innertube` 37, `:flaccore` 179, `:database` 34, `:designsystem` 38, `:app` 1.560. `:app:lintGmsMobileUniversalDebug` com 0 erros e 381 avisos. `:app:assembleGmsMobileUniversalRelease` com R8: 43,11 MB.
+- **Conferido no emulador (Android 15, app debug, em português):** os cinco temas no Início e no player; troca de tema; ZERO claro, escuro e preto puro; letra em 200%; "Cenas vivas" desligada, "Desativar animações" ligada e animador do Android em 0, com comparação de quadros; download real de um FLAC 24-bit e de 16 músicas do YouTube Music. Nenhuma queda registrada.
+- **Conferido no emulador (versão R8, instalação nova):** apresentação, reprodução e download em Opus pelo YouTube Music, letra sincronizada, fila, timer e troca entre os cinco temas, sem queda.
+- **Desempenho no emulador, 2.0.93 contra 2.0.94:** Início tocando, medições alternadas: 428 e 427 quadros em 7 s contra 427 e 426, tempo mediano por quadro de 22 e 22 ms contra 22 e 16 ms, no máximo 1 quadro atrasado. Na pausa, zero quadros nas duas. Na rolagem, mediana de 23 contra 24 ms.
+- **Não testado / Limitações conhecidas:**
+  - Nada foi conferido em celular físico, TV, tablet, Android Auto nem com o TalkBack. O custo de bateria e GPU das cenas vivas em aparelho real não foi medido.
+  - No player, o botão de baixar não mostra o andamento do download, como antes: só vira visto no fim.
+  - A fila e a tela de letras receberam só a fonte e as peças compartilhadas, sem animação própria.
+  - A página de comparação de propostas prevista no plano não foi feita; as decisões estão em `docs/redesign/design-system.md`.
 
 ## 0.17 Versão 2.0.93 (versionCode 122): faixas travadas, retorno ao FLAC, busca nos ajustes, backup semanal e APK menor (02/01/2027)
 

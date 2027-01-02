@@ -3,6 +3,19 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.94
+- **O app ganhou vida, e a letra do Overclock agora está em todos os temas:**
+  - Títulos, botões, chips e abas usam a mesma letra em todos os temas. Nomes de música, textos e letras continuam como estavam. Se você escolheu outra fonte nos ajustes, ela continua valendo.
+  - **Fundos que acordam com a música e dormem na pausa:** uma luz dourada corre pelo Z no ZERO, estrelas piscam e uma cadente passa na Constelação, um pulso desce pela faixa no Overclock, o mostrador esquenta como válvula no Receiver e a coroa respira no Eclipse.
+  - **Trocar de tema** abre o novo em círculo, a partir do ponto que você tocou. Na tela de temas, o escolhido aparece em movimento.
+- **Botões e ícones que respondem:**
+  - Próxima e anterior vão para o lado, aleatório cruza as setas, repetir gira e o botão tocar solta um anel quando a música começa.
+  - Em álbuns e playlists, a seta de baixar cai na bandeja enquanto baixa. No fim ela vira um visto desenhado, também no player.
+  - Cada aba de baixo chega do seu jeito, e o nome da música entra deslizando quando a faixa muda.
+- **Cada tema com seu desenho:** a marca de "tocando agora", o carregando, o puxar para atualizar e as telas vazias ou com erro mudam conforme o tema.
+- **Você escolhe quanto se mexe:** em Gráficos e desempenho há a chave nova **Cenas vivas**. "Desativar animações" continua desligando tudo, e o app agora também segue o "Remover animações" do Android.
+- **Busca nos ajustes:** "wifi" sem hífen agora encontra "Wi-Fi".
+
 ## 2.0.93
 - **Faixas que não ficam mais travadas, e FLAC que volta sozinho depois da verificação:**
   - Ao abrir o app depois de um tempo parado, a música podia ficar cerca de 30 segundos sem tocar e voltar em Opus com "FLAC indisponível". Agora ela espera poucos segundos pela verificação do Monochrome e começa a tocar.
