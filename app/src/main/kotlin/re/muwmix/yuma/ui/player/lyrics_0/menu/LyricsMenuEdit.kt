@@ -68,13 +68,13 @@ internal fun LyricsMenuEdit(
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             TextButton(onClick = onBack) {
-                Text(stringResource(R.string.action_cancel), color = Color.White, fontFamily = font)
+                Text(stringResource(R.string.action_cancel), color = Color.White, fontFamily = MaterialTheme.typography.labelLarge.fontFamily)
             }
             TextButton(onClick = {
                 onAction(PlayerAction.SaveLyrics(state.lyricsEditText))
                 onBack()
             }) {
-                Text(stringResource(R.string.action_save), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontFamily = font)
+                Text(stringResource(R.string.action_save), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontFamily = MaterialTheme.typography.labelLarge.fontFamily)
             }
         }
     }

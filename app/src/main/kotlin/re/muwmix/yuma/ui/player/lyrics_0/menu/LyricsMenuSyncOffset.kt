@@ -86,18 +86,18 @@ internal fun LyricsMenuSyncOffset(
                 tempOffset = 0
                 tempOutputOffset = 0
             }) {
-                Text(stringResource(R.string.action_reset), color = Color.White, fontFamily = font)
+                Text(stringResource(R.string.action_reset), color = Color.White, fontFamily = MaterialTheme.typography.labelLarge.fontFamily)
             }
             Row {
                 TextButton(onClick = onBack) {
-                    Text(stringResource(R.string.action_cancel), color = Color.White, fontFamily = font)
+                    Text(stringResource(R.string.action_cancel), color = Color.White, fontFamily = MaterialTheme.typography.labelLarge.fontFamily)
                 }
                 TextButton(onClick = {
                     onAction(PlayerAction.SetLyricsSyncOffset(tempOffset))
                     onAction(PlayerAction.SetLyricsOutputOffset(tempOutputOffset))
                     onBack()
                 }) {
-                    Text(stringResource(R.string.action_apply), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontFamily = font)
+                    Text(stringResource(R.string.action_apply), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontFamily = MaterialTheme.typography.labelLarge.fontFamily)
                 }
             }
         }

@@ -215,7 +215,7 @@ internal fun LyricsMenuTranslate(
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = onBack) {
-                    Text(stringResource(R.string.action_cancel), color = Color.White, fontFamily = font)
+                    Text(stringResource(R.string.action_cancel), color = Color.White, fontFamily = MaterialTheme.typography.labelLarge.fontFamily)
                 }
                 TextButton(
                     enabled = canTranslate,
@@ -230,7 +230,7 @@ internal fun LyricsMenuTranslate(
                         text = stringResource(R.string.action_translate),
                         color = if (canTranslate) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.35f),
                         fontWeight = FontWeight.Bold,
-                        fontFamily = font
+                        fontFamily = MaterialTheme.typography.labelLarge.fontFamily
                     )
                 }
             }

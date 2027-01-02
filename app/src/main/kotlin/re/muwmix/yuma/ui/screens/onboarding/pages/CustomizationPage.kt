@@ -418,7 +418,7 @@ private fun OnboardingAccountCard(
             ) {
                 Text(
                     text = stringResource(R.string.action_logout),
-                    fontFamily = LocalArchiveTuneFontFamily.current,
+                    fontFamily = MaterialTheme.typography.labelLarge.fontFamily,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.labelLarge,
@@ -441,7 +441,7 @@ private fun OnboardingAccountCard(
                 ) {
                     Text(
                         text = stringResource(R.string.login),
-                        fontFamily = LocalArchiveTuneFontFamily.current,
+                        fontFamily = MaterialTheme.typography.labelLarge.fontFamily,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onPrimary,
                         style = MaterialTheme.typography.labelLarge,
@@ -467,7 +467,7 @@ private fun OnboardingAccountCard(
                 ) {
                     Text(
                         text = stringResource(R.string.advanced_login),
-                        fontFamily = LocalArchiveTuneFontFamily.current,
+                        fontFamily = MaterialTheme.typography.labelLarge.fontFamily,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,
                         style = MaterialTheme.typography.labelLarge,

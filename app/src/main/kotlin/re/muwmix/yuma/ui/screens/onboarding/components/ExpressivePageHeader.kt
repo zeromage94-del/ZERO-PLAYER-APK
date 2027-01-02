@@ -65,7 +65,7 @@ internal fun ExpressivePageHeader(
         Text(
             text = stringResource(titleResId),
             style = MaterialTheme.typography.headlineMedium,
-            fontFamily = LocalArchiveTuneFontFamily.current,
+            fontFamily = MaterialTheme.typography.labelLarge.fontFamily,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onBackground,
             textAlign = TextAlign.Center,

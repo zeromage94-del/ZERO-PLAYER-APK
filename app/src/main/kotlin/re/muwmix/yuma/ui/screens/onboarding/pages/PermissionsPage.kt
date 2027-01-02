@@ -228,7 +228,7 @@ private fun PermissionStatusAction(
         ) {
             Text(
                 text = stringResource(R.string.allow),
-                fontFamily = LocalArchiveTuneFontFamily.current,
+                fontFamily = MaterialTheme.typography.labelLarge.fontFamily,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onPrimary,
                 fontSize = 13.sp,
@@ -253,7 +253,7 @@ private fun PermissionStatusAction(
         ) {
             Text(
                 text = stringResource(permission.status.labelResId()),
-                fontFamily = LocalArchiveTuneFontFamily.current,
+                fontFamily = MaterialTheme.typography.labelLarge.fontFamily,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 12.sp,
                 maxLines = 1,

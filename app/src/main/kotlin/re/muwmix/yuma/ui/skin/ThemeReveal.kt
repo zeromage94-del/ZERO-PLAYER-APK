@@ -1,6 +1,5 @@
 package re.muwmix.yuma.ui.skin
 
-import android.graphics.Bitmap
 import android.os.Handler
 import android.os.Looper
 import android.view.PixelCopy
@@ -33,6 +32,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.createBitmap
 import kotlin.coroutines.resume
 import kotlin.math.hypot
 import kotlinx.coroutines.CoroutineScope
@@ -121,7 +121,7 @@ internal fun farthestCorner(
 private suspend fun Window.photograph(): ImageBitmap? {
     val view = peekDecorView() ?: return null
     if (view.width <= 0 || view.height <= 0) return null
-    val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+    val bitmap = createBitmap(view.width, view.height)
     val isCopied =
         withTimeoutOrNull(PHOTO_WAIT_MS) {
             suspendCancellableCoroutine { continuation ->

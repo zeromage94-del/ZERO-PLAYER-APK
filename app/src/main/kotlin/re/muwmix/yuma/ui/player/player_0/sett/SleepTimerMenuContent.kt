@@ -83,7 +83,7 @@ fun SleepTimerMenuContent(
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                Text("-5", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, fontFamily = LocalArchiveTuneFontFamily.current)
+                Text("-5", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, fontFamily = MaterialTheme.typography.labelLarge.fontFamily)
             }
 
             Column(
@@ -123,7 +123,7 @@ fun SleepTimerMenuContent(
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                Text("+5", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, fontFamily = LocalArchiveTuneFontFamily.current)
+                Text("+5", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, fontFamily = MaterialTheme.typography.labelLarge.fontFamily)
             }
         }
 
@@ -165,7 +165,7 @@ fun SleepTimerMenuContent(
                 color = if (isTimerActive) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimary,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
-                fontFamily = LocalArchiveTuneFontFamily.current
+                fontFamily = MaterialTheme.typography.labelLarge.fontFamily
             )
         }
     }

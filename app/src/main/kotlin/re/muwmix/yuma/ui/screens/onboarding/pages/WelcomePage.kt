@@ -165,7 +165,7 @@ internal fun WelcomePage(
                     color = MaterialTheme.colorScheme.onBackground,
                     fontSize = 28.sp,
                     fontWeight = FontWeight.Bold,
-                    fontFamily = LocalArchiveTuneFontFamily.current,
+                    fontFamily = MaterialTheme.typography.labelLarge.fontFamily,
                     textAlign = TextAlign.Center,
                 )
 
@@ -224,7 +224,7 @@ private fun PassivePill(text: String) {
             text = text,
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
             style = MaterialTheme.typography.labelLarge,
-            fontFamily = LocalArchiveTuneFontFamily.current,
+            fontFamily = MaterialTheme.typography.labelLarge.fontFamily,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

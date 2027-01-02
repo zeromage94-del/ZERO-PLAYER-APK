@@ -42,7 +42,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import re.muwmix.yuma.R
 import re.muwmix.yuma.ui.settings.SettingsDimensions
-import re.muwmix.yuma.ui.theme.LocalArchiveTuneFontFamily
 import re.muwmix.yuma.ui.theme.LocalYumaColors
 import re.muwmix.yuma.ui.theme.yumaClickable
 import re.muwmix.yuma.ui.theme.yumaGlassCard
@@ -127,7 +126,7 @@ internal fun GlassBottomNavigation(
                 ) {
                     Text(
                         text = stringResource(R.string.back_button_desc),
-                        fontFamily = LocalArchiveTuneFontFamily.current,
+                        fontFamily = MaterialTheme.typography.labelLarge.fontFamily,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onBackground,
                         fontSize = 14.sp,
@@ -151,7 +150,7 @@ internal fun GlassBottomNavigation(
                 ) {
                     Text(
                         text = nextLabel,
-                        fontFamily = LocalArchiveTuneFontFamily.current,
+                        fontFamily = MaterialTheme.typography.labelLarge.fontFamily,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onPrimary,
                         fontSize = 15.sp,

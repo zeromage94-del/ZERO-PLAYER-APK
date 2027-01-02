@@ -201,7 +201,7 @@ private fun MessageContent(
                 text = title,
                 style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onBackground,
-                fontFamily = LocalArchiveTuneFontFamily.current,
+                fontFamily = MaterialTheme.typography.labelLarge.fontFamily,
                 fontWeight = FontWeight.Bold,
             )
             Text(
@@ -222,7 +222,7 @@ private fun MessageContent(
             ) {
                 Text(
                     text = actionLabel,
-                    fontFamily = LocalArchiveTuneFontFamily.current,
+                    fontFamily = MaterialTheme.typography.labelLarge.fontFamily,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onPrimary,
                 )

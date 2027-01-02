@@ -138,7 +138,7 @@ internal fun LyricsMenuProviders(
                 Text(
                     text = stringResource(R.string.action_cancel),
                     color = MaterialTheme.colorScheme.primary,
-                    fontFamily = font,
+                    fontFamily = MaterialTheme.typography.labelLarge.fontFamily,
                 )
             }
         }
@@ -228,7 +228,7 @@ internal fun LyricsMenuProviders(
                                     },
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
-                                    fontFamily = font,
+                                    fontFamily = MaterialTheme.typography.labelLarge.fontFamily,
                                 )
                             }
                         }
