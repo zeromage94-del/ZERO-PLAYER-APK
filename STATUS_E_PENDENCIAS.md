@@ -29,9 +29,10 @@ Resumo consolidado (detalhes completos por versão em `RELEASE_NOTES.md`):
 - **Leitura e acessibilidade:** papéis de botão, chave e opção para o TalkBack; porcentagem do download ao lado do anel; "Nenhuma música" em listas vazias; contraste dos créditos em Sobre.
 - **Verificação local:** **1.933 testes unitários (0 falhas, 26 pulados)**: `:spotifycore` 95, `:core:innertube` 37, `:flaccore` 179, `:database` 34, `:designsystem` 32, `:app` 1.556. `:app:lintGmsMobileUniversalDebug` com 0 erros e 381 avisos. `:app:assembleGmsMobileUniversalRelease` com R8: 43,09 MB (o APK universal da 2.0.92 tem 56,81 MB).
 - **Conferido no Galaxy S25+ (app debug):** com a sessão vencida, a faixa ficou pronta em 7,8 s (antes, 31 s) e as seguintes em cerca de 1 s, sem nova verificação; salto em faixa Opus sem nova busca de FLAC; busca nos ajustes; backup gravado, com banco íntegro e sem dados de conta; bloco tocando e pausando; dicionário baixado e letra japonesa romanizada; contraste em Sobre.
+- **Conferido no Galaxy S25+ (versão R8, instalada à parte como Canary):** abertura, apresentação, reprodução pelo YouTube Music, letra japonesa com o dicionário baixado, bloco das Configurações rápidas e busca nos ajustes, sem queda.
 - **Não testado / Limitações conhecidas:**
   - A volta automática para FLAC com a sessão renovada só tem testes unitários: a verificação do site exige o toque do usuário. Downloads FLAC e a porcentagem do download também não foram conferidos no aparelho.
-  - O APK Release (R8) foi compilado, mas não foi aberto em aparelho antes deste commit: os testes no S25+ usaram o app debug.
+  - Na 2.0.93 publicada, a busca nos ajustes acha "wi-fi", mas não "wifi"; corrigido no código para a próxima versão.
   - Sem testes de TalkBack por voz, Android Auto, TV, DAC USB e fone Bluetooth nesta versão.
   - O dicionário de japonês precisa de internet na primeira vez e não é baixado no modo de economia de dados.
   - Um resultado da busca abre a tela do ajuste, sem rolar até a opção.

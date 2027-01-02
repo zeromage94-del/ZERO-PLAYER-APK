@@ -17,12 +17,18 @@ class SettingsSearchTest {
             entry("Limpar cache de músicas", "Armazenamento"),
             entry("Áudio Puro", "Player e áudio"),
             entry("Equalizador", "Audio Lab"),
+            entry("Baixar só no Wi-Fi", "Downloads"),
         )
 
     @Test
     fun `accents and case do not matter`() {
         assertEquals(listOf("Áudio Puro"), titles("audio puro"))
         assertEquals(listOf("Romanizar letras em japonês"), titles("JAPONES"))
+    }
+
+    @Test
+    fun `hyphens do not matter`() {
+        listOf("wifi", "wi-fi", "WI FI").forEach { assertEquals(it, listOf("Baixar só no Wi-Fi"), titles(it)) }
     }
 
     @Test

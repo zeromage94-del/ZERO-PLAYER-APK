@@ -389,7 +389,9 @@ internal val SettingsSearchIndex: List<SettingsSearchScreen> =
 private val CombiningMarks = Regex("\\p{Mn}+")
 private val Spaces = Regex("\\s+")
 
-private fun String.forSearch(): String = Normalizer.normalize(this, Normalizer.Form.NFD).replace(CombiningMarks, "").lowercase()
+/** Sem acento, maiúscula nem hífen: "wifi" também acha "Wi-Fi". */
+private fun String.forSearch(): String =
+    Normalizer.normalize(this, Normalizer.Form.NFD).replace(CombiningMarks, "").replace("-", "").lowercase()
 
 /**
  * As opções em que toda palavra de [query] aparece no nome ou no nome da tela, sem ligar para acento nem maiúscula.
