@@ -282,7 +282,22 @@ Branco sobre `ouro` claro: 6,18. `ouroClaro` sobre `#F6E3A8`: 6,92.
 
 ## b.2 Tipografia
 
-### Família: Google Sans, pesos 400 e 700
+### Duas famílias: Chakra Petch nos títulos, Google Sans no resto
+
+Desde a 2.0.94 a fonte do Overclock vale em todos os temas. Código: `TitleFontFamily` e `AppFontFamily`, em `ds:ui/theme/Type.kt`.
+
+| Onde | Família |
+|---|---|
+| Títulos de tela, de seção e de janela; título grande do player | Chakra Petch 700 |
+| Botões, chips, abas, barra inferior (`labelLarge`, `labelMedium`) | Chakra Petch 700 |
+| Nome de música em listas, artista, textos, letras, `labelSmall` | Google Sans 400 e 700 |
+| Número que muda na tela: tempo, porcentagem, velocidade, ganho do equalizador | Google Sans com `tnum`, por `TextStyle.tabular()` |
+
+**Por que os números ficam de fora:** os algarismos da Chakra Petch têm larguras de 382 a 652 unidades e a fonte não traz `tnum`. Um tempo correndo nela tremeria.
+
+**Escritas:** a Chakra Petch tem latim, vietnamita e tailandês. Cirílico, hebraico, hindi, árabe, japonês e coreano caem na fonte do sistema. Quem escolheu a fonte do sistema ou uma própria nos ajustes continua com ela em tudo.
+
+### Google Sans, pesos 400 e 700
 
 | Arquivo | Pesos | Licença | Peso no repositório | Situação |
 |---|---|---|---:|---|
@@ -374,13 +389,39 @@ Com "Desligar blur", em Android 11 ou anterior, em economia de bateria e em pouc
 | `amplo` | 350 ms | `0.2, 0, 0, 1` | Abrir coleção, mini-player para player |
 | `arrasto` | mola sem quique, rigidez baixa | | Tudo que segue o dedo |
 
-**Anima:** transformação do mini-player em player, capa ao trocar de faixa, anel de progresso, entrada de folha, verso atual.
+Código: `ds:ui/theme/ZeroMotion.kt`. Duas molas completam a tabela: `glide()`, sem quique, para o que desliza de um lugar a outro, e `arrive()`, que passa um pouco do ponto e volta, para ícone que chega.
 
-**Não anima:** itens de lista ao rolar, selos, texto, cor de fundo da lista. Nenhuma animação roda sem fim, fora o indicador de carga e o fundo vivo, que é opcional.
+**Anima ao toque:** transformação do mini-player em player, capa e título ao trocar de faixa, anel de progresso, entrada de folha, verso atual, ícone da aba que abre, próxima, anterior, aleatório e repetir, botão tocar ao começar a música, seta de baixar que vira visto, troca de tema em círculo a partir do toque.
+
+**Não anima:** itens de lista ao rolar, texto corrido, cor de fundo da lista.
+
+### Cenas vivas
+
+O que se mexe sozinho. Código: `ds:ui/motion/` e `ui/skin/`.
+
+| Tema | Fundo | Player | Tocando agora | Carregando |
+|---|---|---|---|---|
+| ZERO | Luz dourada corre pelo Z riscado | Luz dá a volta na borda da capa | Barras | Z que se acende |
+| Constelação | Estrelas piscam, uma cadente passa, o céu anda devagar com a lista | Estrelas e cadente | Três estrelas | Z em estrelas |
+| Overclock | Pulso desce pela faixa vermelha | Lâminas cruzam a tela na troca de faixa; capa em LEDs | Colunas de LED | Blocos em sequência |
+| Receiver | A luz do mostrador esquenta ao tocar e esfria na pausa | A mesma luz | Ponteiro no compasso | Ponteiro |
+| Eclipse | A coroa respira e tem um clarão quando a música começa | Coroa com o tempo da música | Anel que pulsa | Anel com cauda |
+
+Regras:
+
+1. O fundo acorda com a música e dorme na pausa. Pausado, a tela não pede quadro nenhum.
+2. Cada volta tem um descanso depois, e anda a cerca de 30 quadros por segundo (`rememberSceneLap`).
+3. Para quando a tela rola, fica coberta ou vai para segundo plano.
+4. Os valores são lidos só no desenho, numa camada própria. Nenhum quadro recompõe a tela.
+5. Nada finge medir o som. O ponteiro do "tocando agora" é um metrônomo; o do player aponta a qualidade real do arquivo.
+6. No preto puro o calor que acende com a música (ZERO) e o degradê do céu (Constelação) não são desenhados. A luz fraca do topo do ZERO continua, como antes.
+7. Para o leitor de tela, as cenas não existem.
+
+**Dois interruptores,** em Gráficos e desempenho: "Cenas vivas" desliga só o que se mexe sozinho; "Desativar animações" desliga tudo.
 
 **Só `translação`, `escala` e `opacidade`** em `graphicsLayer`. Nada que recalcule layout a cada quadro.
 
-**Com animações desligadas** (opção do app ou do Android): tudo troca na hora, o esqueleto fica parado, a letra pula para o verso, a troca de capa vira corte seco. O arrasto continua, porque segue o dedo.
+**Com animações desligadas** (opção do app ou do Android): tudo troca na hora, o esqueleto fica parado, a letra pula para o verso, a troca de capa vira corte seco. O arrasto continua, porque segue o dedo. O toque escurece o botão na hora, sem encolher.
 
 ---
 
@@ -402,7 +443,7 @@ Alvo de toque mínimo: 48 × 48 dp, mesmo quando o desenho é menor. Todos têm 
 
 - **Função:** uma música em qualquer lista.
 - **Anatomia:** capa 48 dp (ou número, em álbum), título em `linha`, segunda linha com selo e artista em `apoio`, botão "Mais opções".
-- **Estados:** normal; pressionada (`grafite4`); tocando (título em `ouro` e ícone de barras parado); selecionada (fundo `ouroTinta` e marca); indisponível (texto `desativado` com o motivo em `texto2`); arrastando (`grafite3`).
+- **Estados:** normal; pressionada (`grafite4`); tocando (título em `ouro` e marca do tema em movimento); selecionada (fundo `ouroTinta` e marca); indisponível (texto `desativado` com o motivo em `texto2`); arrastando (`grafite3`).
 - **Toque:** linha com 64 dp no mínimo; menu 48 × 48.
 - **Substitui:** evolui `ui/component/YumaTrackRow.kt` (menu hoje com 36 dp) e absorve `ui/player/queue_0/QueueItem.kt`, `ui/screens/library/SpotifyLikedTrackList.kt`, `ui/screens/search/OnlineSearchItemRow.kt`.
 
@@ -443,9 +484,9 @@ Alvo de toque mínimo: 48 × 48 dp, mesmo quando o desenho é menor. Todos têm 
 ## c.7 Painel de estado: `ZeroStatePanel`
 
 - **Função:** carregando, erro e vazio com a mesma cara.
-- **Anatomia:** círculo do zero de 80 dp com ícone, título em `secao`, uma frase em `apoio`, ação principal e, se houver, uma secundária.
+- **Anatomia:** ícone num círculo de 80 dp (chapa cortada no Overclock), com uma cena do tema em volta, título em `secao`, uma frase em `apoio`, ação principal e, se houver, uma secundária.
 - **Carregando:** se o conteúdo é uma lista, usa esqueleto com o formato das linhas; o painel só entra quando não se sabe o formato. O esqueleto aparece depois de 150 ms, para não piscar em carga rápida, e vira erro após o limite de tempo da rede.
-- **Erro:** diz o que houve, o que ainda funciona e o que fazer. Nunca mostra código técnico sozinho.
+- **Erro:** a cena fica parada, o ícone balança uma vez e o texto diz o que houve, o que ainda funciona e o que fazer. Nunca mostra código técnico sozinho.
 - **Vazio:** diz como preencher.
 - **Leitor de tela:** erro é anunciado ao surgir (`liveRegion`).
 - **Substitui:** `ds:ui/component/YumaEmptyState.kt`, `EmptyPlaceholder.kt`, `LibraryEmptyState.kt`, `ui/screens/home/HomeScreenStatePane.kt`, os painéis de `ui/screens/spotifyhome/SpotifyHomePanels.kt`, `ui/screens/history/HistoryStateCard.kt`, `ui/screens/album/AlbumEmptyContent.kt`.
@@ -681,3 +722,12 @@ UI-04, UI-06 e UI-11 são resolvidos pelas próprias fatias 10, 5 e 5 a 16. UI-0
 | D7 | Remover opções sem tela que as escolha (`PlayerDesignStyleKey` V1 a V9, `PlayerBackgroundStyleKey`, `UseSystemFontKey`) e o tema aleatório ao abrir? | **Remover as três primeiras** na fatia 19, após busca global. **Manter o tema aleatório**, que tem botão e pode ter quem use. | Nada é apagado. |
 | D8 | Em telefone com menos de 400 dp de largura, tirar o botão Anterior do mini-player para caber o selo? | **Sim.** De 400 dp para cima os três botões ficam. | Os três botões ficam sempre e o selo sai do mini-player nesses telefones. |
 
+## Decisões da 2.0.94
+
+O dono do app autorizou o plano inteiro de uma vez, então vale a recomendação de cada ponto. A página de comparação prevista no plano não foi feita: ela só existia para essa escolha.
+
+| # | Pergunta | Decisão |
+|---|---|---|
+| D9 | Até onde vai a fonte do Overclock? | Títulos, botões, chips, abas e selos curtos. Nomes de música, textos e letras ficam na Google Sans. |
+| D10 | Quanto o app se mexe sozinho? | Cenas vivas ligadas de fábrica, com chave própria. Desligadas em aparelho com pouca memória, onde "Desativar animações" já vem ligado. |
+| D11 | Cenas em todos os temas? | Sim, uma por tema e uma por tela. |
