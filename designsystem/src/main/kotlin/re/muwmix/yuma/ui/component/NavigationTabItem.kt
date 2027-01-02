@@ -4,7 +4,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -18,9 +17,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,6 +29,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -53,16 +56,49 @@ import re.muwmix.yuma.constants.NavigationTabPressedScale
 import re.muwmix.yuma.constants.NavigationTabSlotPaddingHorizontal
 import re.muwmix.yuma.constants.NavigationTabSlotPaddingVertical
 import re.muwmix.yuma.ui.screens.Screens
+import re.muwmix.yuma.ui.theme.ZeroMotion
 import re.muwmix.yuma.ui.theme.yumaCombinedClickable
 import re.muwmix.yuma.ui.theme.zeroPillShape
 
-private const val NavigationTabArrivalScale = 0.84f
+/** Cada aba chega do seu jeito: a casa assenta no chão, a lupa balança, a seta cai e a pilha de discos se ajeita. */
+private fun GraphicsLayerScope.tabGesture(
+    screen: Screens,
+    away: Float,
+) {
+    when (screen) {
+        Screens.Home -> {
+            transformOrigin = TransformOrigin(0.5f, 1f)
+            scaleX = 1f + 0.14f * away
+            scaleY = 1f - 0.24f * away
+        }
+        Screens.Search -> {
+            transformOrigin = TransformOrigin(0.4f, 0.4f)
+            rotationZ = -34f * away
+        }
+        Screens.Library -> {
+            rotationZ = 12f * away
+            translationY = 3.dp.toPx() * away
+            scaleX = 1f - 0.1f * away
+            scaleY = 1f - 0.1f * away
+        }
+        else -> {
+            translationY = -7.dp.toPx() * away
+            scaleY = 1f + 0.1f * away
+        }
+    }
+}
 
-internal val NavigationTabLabelStyle = TextStyle(
-    fontSize = NavigationTabLabelSize,
-    lineHeight = NavigationTabLabelLineHeight,
-    fontWeight = FontWeight.Bold,
-)
+@Composable
+@ReadOnlyComposable
+internal fun navigationTabLabelStyle(): TextStyle =
+    LocalTextStyle.current.merge(
+        TextStyle(
+            fontFamily = MaterialTheme.typography.labelMedium.fontFamily,
+            fontSize = NavigationTabLabelSize,
+            lineHeight = NavigationTabLabelLineHeight,
+            fontWeight = FontWeight.Bold,
+        ),
+    )
 
 @Composable
 internal fun RowScope.NavigationTabItem(
@@ -86,16 +122,17 @@ internal fun RowScope.NavigationTabItem(
         animationSpec = if (animationsDisabled) snap() else tween(durationMillis = NavigationTabContentDurationMs),
         label = "Selection",
     )
-    val iconScale = remember { Animatable(1f) }
+    // 0 é o começo do gesto da aba e 1 o repouso.
+    val gesture = remember { Animatable(1f) }
     var wasSelected by remember { mutableStateOf(selected) }
     LaunchedEffect(selected) {
         val isArriving = selected && !wasSelected
         wasSelected = selected
         if (isArriving && !animationsDisabled) {
-            iconScale.snapTo(NavigationTabArrivalScale)
-            iconScale.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 650f))
+            gesture.snapTo(0f)
+            gesture.animateTo(1f, ZeroMotion.arrive())
         } else {
-            iconScale.snapTo(1f)
+            gesture.snapTo(1f)
         }
     }
 
@@ -128,10 +165,7 @@ internal fun RowScope.NavigationTabItem(
             Box {
                 // O contorno vira o preenchido por cima dele, e não de um quadro para o outro.
                 Box(
-                    Modifier.graphicsLayer {
-                        scaleX = iconScale.value
-                        scaleY = iconScale.value
-                    },
+                    Modifier.graphicsLayer { tabGesture(screen, away = 1f - gesture.value) },
                 ) {
                     Icon(
                         painter = painterResource(screen.iconIdInactive),
@@ -160,7 +194,7 @@ internal fun RowScope.NavigationTabItem(
                 Text(
                     text = label,
                     color = contentColor,
-                    style = LocalTextStyle.current.merge(NavigationTabLabelStyle),
+                    style = navigationTabLabelStyle(),
                     maxLines = 1,
                     softWrap = false,
                     modifier = Modifier.padding(top = NavigationTabLabelTopPadding),

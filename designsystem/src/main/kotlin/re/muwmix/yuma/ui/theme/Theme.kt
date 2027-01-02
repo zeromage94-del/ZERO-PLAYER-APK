@@ -102,10 +102,10 @@ fun ArchiveTuneTheme(
         }
 
     val typography =
-        remember(resolvedFontFamily, skin) {
+        remember(resolvedFontFamily) {
             when (resolvedFontFamily) {
                 // Quem escolheu outra fonte nos ajustes continua com ela também nos títulos.
-                AppFontFamily -> if (skin == ZeroSkin.OVERCLOCK) OverclockTypography else AppTypography
+                AppFontFamily -> AppTypography
                 FontFamily.Default -> SystemTypography
                 else -> typographyFor(resolvedFontFamily)
             }

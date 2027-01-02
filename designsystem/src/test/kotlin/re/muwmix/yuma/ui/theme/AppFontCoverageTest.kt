@@ -18,7 +18,7 @@ class AppFontCoverageTest {
             "-pl", "-pt-rBR", "-ro", "-ru", "-sk", "-ta", "-th", "-tr", "-uk", "-vi",
         )
 
-    /** The Overclock title font has no Cyrillic, Hebrew or Indic letters: those titles use the system font. */
+    /** The title font has no Cyrillic, Hebrew or Indic letters: those titles use the system font. */
     private val titleFontTranslations = translations - setOf("-hi", "-iw", "-ml", "-ru", "-ta", "-uk")
 
     @Test
@@ -27,7 +27,7 @@ class AppFontCoverageTest {
     }
 
     @Test
-    fun `the Overclock title font has every letter of the translations it covers`() {
+    fun `the title font has every letter of the translations it covers`() {
         val missing =
             missingCharacters(listOf("chakra_petch_bold"), titleFontTranslations) {
                 // Some of these files also hold a few words in Cyrillic, which the system font draws.

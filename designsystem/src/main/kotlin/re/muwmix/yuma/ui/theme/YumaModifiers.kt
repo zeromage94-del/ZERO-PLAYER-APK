@@ -183,6 +183,15 @@ fun Modifier.yumaGlassCard(
     topAlpha = topAlpha,
     bottomAlpha = bottomAlpha,
 )
+/** Retorno do toque para quem desligou as animações: escurece na hora, sem nada se mexer. */
+@Composable
+private fun Modifier.pressedFade(interactionSource: MutableInteractionSource): Modifier {
+    val isPressed = interactionSource.collectIsPressedAsState()
+    return graphicsLayer { alpha = if (isPressed.value) STILL_PRESSED_ALPHA else 1f }
+}
+
+private const val STILL_PRESSED_ALPHA = 0.6f
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun Modifier.yumaClickable(
@@ -204,8 +213,9 @@ fun Modifier.yumaClickable(
     }
 
     if (disableAnimations || !enabled) {
+        val still = pressedFade(interactionSource)
         return if (onLongClick != null) {
-            this.combinedClickable(
+            still.combinedClickable(
                 interactionSource = interactionSource,
                 indication = null,
                 enabled = enabled,
@@ -215,7 +225,7 @@ fun Modifier.yumaClickable(
                 onLongClick = onLongClick,
             )
         } else {
-            this.clickable(
+            still.clickable(
                 interactionSource = interactionSource,
                 indication = null,
                 enabled = enabled,
@@ -324,7 +334,7 @@ fun Modifier.yumaCombinedClickable(
     }
 
     if (disableAnimations || !enabled) {
-        return this.combinedClickable(
+        return pressedFade(interactionSource).combinedClickable(
             interactionSource = interactionSource,
             indication = null,
             enabled = enabled,

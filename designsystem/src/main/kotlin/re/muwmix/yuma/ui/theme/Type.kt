@@ -7,6 +7,8 @@
 package re.muwmix.yuma.ui.theme
 
 import androidx.compose.material3.Typography
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -70,15 +72,23 @@ val AppFontFamily =
 /** As letras são sempre em negrito, qualquer que seja o peso pedido. */
 val LyricsFontFamily = FontFamily(Font(R.font.google_sans_bold))
 
-/** Títulos do Overclock. Só tem escrita latina, vietnamita e tailandesa; o resto cai na fonte do sistema. */
-val OverclockTitleFontFamily = FontFamily(Font(R.font.chakra_petch_bold, FontWeight.Bold))
-val AppTypography = buildTypography(AppFontFamily)
-val OverclockTypography = AppTypography.withTitleFamily(OverclockTitleFontFamily)
+/**
+ * Chakra Petch: títulos, botões, chips, abas e selos de todos os temas. Só existe em negrito e só tem escrita
+ * latina, vietnamita e tailandesa; o resto cai na fonte do sistema. Os algarismos têm larguras diferentes, então
+ * número que muda usa [tabular].
+ */
+val TitleFontFamily = FontFamily(Font(R.font.chakra_petch_bold, FontWeight.Bold))
+val AppTypography = buildTypography(AppFontFamily).withTitleFamily(TitleFontFamily)
 val SystemTypography = buildTypography(FontFamily.Default)
 
 fun typographyFor(fontFamily: FontFamily) = buildTypography(fontFamily)
 
-/** Troca a fonte só dos títulos de tela, de seção e de janela. Listas e textos continuam na fonte do app. */
+/** Número que muda na tela, como tempo e porcentagem: fonte do app, com algarismos da mesma largura. */
+@Composable
+@ReadOnlyComposable
+fun TextStyle.tabular(): TextStyle = copy(fontFamily = LocalArchiveTuneFontFamily.current, fontFeatureSettings = "tnum")
+
+/** Troca a fonte dos títulos e dos rótulos curtos. Nome de música, listas e textos continuam na fonte do app. */
 private fun Typography.withTitleFamily(fontFamily: FontFamily) =
     copy(
         displayLarge = displayLarge.copy(fontFamily = fontFamily),
@@ -88,4 +98,6 @@ private fun Typography.withTitleFamily(fontFamily: FontFamily) =
         headlineMedium = headlineMedium.copy(fontFamily = fontFamily),
         headlineSmall = headlineSmall.copy(fontFamily = fontFamily),
         titleLarge = titleLarge.copy(fontFamily = fontFamily),
+        labelLarge = labelLarge.copy(fontFamily = fontFamily),
+        labelMedium = labelMedium.copy(fontFamily = fontFamily),
     )

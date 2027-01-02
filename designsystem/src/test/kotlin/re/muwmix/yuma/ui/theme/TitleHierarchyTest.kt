@@ -9,7 +9,7 @@ import org.junit.Test
 /** A section title and the song name right below it once shared colour and weight, and were hard to tell apart. */
 class TitleHierarchyTest {
     private val typographies =
-        mapOf("app" to AppTypography, "Overclock" to OverclockTypography, "system" to typographyFor(FontFamily.Default))
+        mapOf("app" to AppTypography, "system" to typographyFor(FontFamily.Default))
 
     @Test
     fun `titles are larger and bolder than the names below them`() {
@@ -44,9 +44,17 @@ class TitleHierarchyTest {
     }
 
     @Test
-    fun `section titles keep the Overclock typeface`() {
-        assertEquals(OverclockTitleFontFamily, OverclockTypography.sectionTitle.fontFamily)
-        assertEquals(OverclockTitleFontFamily, OverclockTypography.groupTitle.fontFamily)
-        assertEquals(AppFontFamily, OverclockTypography.bodyLarge.fontFamily)
+    fun `titles and short labels use the title typeface, names and texts do not`() {
+        with(AppTypography) {
+            listOf(headlineMedium, sectionTitle, groupTitle, labelLarge, labelMedium).forEach { assertEquals(TitleFontFamily, it.fontFamily) }
+            listOf(bodyLarge, bodyMedium, bodySmall, titleMedium, titleSmall, labelSmall).forEach { assertEquals(AppFontFamily, it.fontFamily) }
+        }
+    }
+
+    @Test
+    fun `a font chosen in the settings is used everywhere`() {
+        with(typographyFor(FontFamily.Serif)) {
+            listOf(headlineMedium, sectionTitle, labelLarge, bodyLarge).forEach { assertEquals(FontFamily.Serif, it.fontFamily) }
+        }
     }
 }

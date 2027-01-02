@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
@@ -236,7 +235,7 @@ private fun tabLabelsFit(
 ): Boolean {
     val measurer = rememberTextMeasurer()
     val labels = items.map { stringResource(it.titleId) }
-    val style = LocalTextStyle.current.merge(NavigationTabLabelStyle)
+    val style = navigationTabLabelStyle()
     val density = LocalDensity.current
     return remember(labels, tabWidth, style, density) {
         val available = with(density) { (tabWidth - 4.dp).toPx() }

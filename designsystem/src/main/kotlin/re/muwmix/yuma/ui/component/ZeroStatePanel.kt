@@ -6,7 +6,6 @@
 package re.muwmix.yuma.ui.component
 
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -16,24 +15,22 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import re.muwmix.yuma.ui.motion.StateScene
+import re.muwmix.yuma.ui.motion.ZeroLoader
 import re.muwmix.yuma.ui.theme.zeroPillShape
 
 enum class ZeroStateKind { Empty, Error, Loading }
@@ -46,7 +43,7 @@ data class ZeroStateAction(
 )
 
 /**
- * Vazio, erro e carregando com a mesma cara: círculo com ícone, título, uma frase e até duas ações.
+ * Vazio, erro e carregando com a mesma cara: uma cena do tema, título, uma frase e até duas ações.
  * O erro é anunciado pelo leitor de tela assim que aparece.
  */
 @Composable
@@ -110,27 +107,10 @@ fun ZeroStatePanel(
 
 @Composable
 private fun StateBadge(@DrawableRes iconRes: Int, kind: ZeroStateKind) {
-    val colors = MaterialTheme.colorScheme
-    val isError = kind == ZeroStateKind.Error
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .size(80.dp)
-            .background(if (isError) colors.errorContainer else colors.surfaceContainerHigh, CircleShape),
-    ) {
-        if (kind == ZeroStateKind.Loading) {
-            CircularProgressIndicator(
-                color = colors.onSurfaceVariant,
-                strokeWidth = 2.dp,
-                modifier = Modifier.size(80.dp),
-            )
-        }
-        Icon(
-            painter = painterResource(iconRes),
-            contentDescription = null,
-            tint = if (isError) colors.onErrorContainer else colors.onSurfaceVariant,
-            modifier = Modifier.size(32.dp),
-        )
+    if (kind == ZeroStateKind.Loading) {
+        ZeroLoader(Modifier.size(72.dp))
+    } else {
+        StateScene(iconRes = iconRes, isError = kind == ZeroStateKind.Error)
     }
 }
 
